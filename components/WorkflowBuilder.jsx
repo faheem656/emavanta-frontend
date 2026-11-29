@@ -40,7 +40,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
   const [lists, setLists] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [enrollments, setEnrollments] = useState([]);
-  const [meta, setMeta] = useState({ name:'', description:'', trigger:'manual', listId:'', triggerTag:'', formId:'', accountId:'', status:'draft' });
+  const [meta, setMeta] = useState({ name:'', description:'', trigger:'manual', listId:'', triggerTag:'', formId:'', accountId:'', audienceFilter:'all', status:'draft' });
   const [forms, setForms] = useState([]);
   const [newTpl, setNewTpl] = useState(null); // the step whose template is being created
   const [selected, setSelected] = useState(0);
@@ -65,7 +65,8 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
     get(`/sequences/${id}`).then(s => {
       if (!s || Array.isArray(s) || !s._id) return;
       setMeta({ name:s.name || '', description:s.description || '', trigger:s.trigger || 'manual',
-        listId:s.listId || '', triggerTag:s.triggerTag || '', formId:s.formId || '', accountId:s.accountId || '', status:s.status || 'draft' });
+        listId:s.listId || '', triggerTag:s.triggerTag || '', formId:s.formId || '', accountId:s.accountId || '',
+        audienceFilter:s.audienceFilter==='valid_only'?'valid_only':'all', status:s.status || 'draft' });
       setSteps((s.steps || [{ type:'email' }]).map(st => ({ key:uid(), type:st.type, templateId:st.templateId || '',
         subject:st.subject || '', condition:st.condition || '', accountId:st.accountId || '',
         tags:Array.isArray(st.tags) ? st.tags.join(', ') : (st.tags || ''), ...fromMinutes(st.delayMinutes) })));
@@ -106,6 +107,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
     ...(meta.triggerTag.trim() ? {triggerTag:meta.triggerTag.trim()} : {}),
     ...(meta.formId ? {formId:meta.formId} : {}),
     ...(meta.accountId ? {accountId:meta.accountId} : {}),
+    audienceFilter: meta.audienceFilter === 'valid_only' ? 'valid_only' : 'all',
     status: meta.status,
     steps: steps.map(s => s.type === 'email'
       ? { type:'email', templateId:s.templateId || '', accountId:s.accountId || '', ...(s.subject ? { subject:s.subject } : {}) }
@@ -188,6 +190,19 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
               {TRIGGERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
             <span className="muted">{TRIGGERS.find(t => t.value === meta.trigger)?.hint}</span>
+          </div>
+        </div>
+
+        <div className="wf-node inline" style={{marginTop:10}}>
+          <span className="node-icon"><Icon name="shield" size={16} /></span>
+          <div className="node-body"><b>Who enters this workflow</b>
+            <select value={meta.audienceFilter} disabled={meta.status==='active'} onChange={e => { setMeta({ ...meta, audienceFilter:e.target.value }); setDirty(true); }}>
+              <option value="all">All contacts (bounced/unsubscribed/suppressed always skipped)</option>
+              <option value="valid_only">Only verified-valid leads (latest check = VALID)</option>
+            </select>
+            <span className="muted">{meta.audienceFilter==='valid_only'
+              ? 'Contacts that were never checked — or are risky, catch-all or invalid — will not enter.'
+              : 'Bounced, unsubscribed and suppressed addresses are never enrolled or emailed, in any mode.'}</span>
           </div>
         </div>
 

@@ -53,6 +53,7 @@ const GAP_PRESETS = [
 const INITIAL = {
   name: '', description: '', stream: 'outreach', templateId: '', accountPool: [], sendMode: 'human', gapSeconds: 45,
   rotation: 'round_robin', minDelaySec: 45, maxDelaySec: 90, dailyCap: 50, listIds: [], segmentIds: [],
+  audienceFilter: 'all',
   schedule: 'now', startAt: '', subject: '', preheader: '',
   timezone: '', startTime: '09:00', endTime: '17:00', daysOfWeek: [1, 2, 3, 4, 5],
   sequenceSteps: []
@@ -166,6 +167,7 @@ export default function NewCampaign() {
     sendMode: form.sendMode, ...(blast ? {} : { gapSeconds: gap }),
     templateId: form.templateId,
     listIds: form.listIds,
+    audienceFilter: form.audienceFilter === 'valid_only' ? 'valid_only' : 'all',
     accountPool: form.accountPool,
     rotation: form.rotation,
     sendPolicy: {
@@ -439,7 +441,30 @@ export default function NewCampaign() {
           {!lists.length && <div className="empty">Create a list in Contacts first.</div>}
         </div>
         <p className="muted" style={{marginTop:16}}>Selected <b>{form.listIds.length}</b> list(s) · approximately <b>{recipients}</b> list memberships. Overlapping contacts may be counted more than once here.</p>
-        <div className="notice">Campaign targeting currently uses lists only; saved segments are not applied.</div>
+
+        <div className="canvas-label" style={{marginTop:18}}>Who gets included?</div>
+        <div className="mode-grid">
+          <button type="button" className={`mode-card ${form.audienceFilter !== 'valid_only' ? 'active' : ''}`}
+            onClick={() => setForm(f => ({ ...f, audienceFilter: 'all' }))}>
+            <span className="mode-icon"><Icon name="contacts" size={20} /></span>
+            <b>All contacts in these lists</b>
+            <span className="muted">Everyone in the selected lists. Unsubscribed, bounced and suppressed addresses are always skipped — never sent to.</span>
+            <span className="mode-foot"><Icon name="send" size={12} /> broadest reach</span>
+          </button>
+          <button type="button" className={`mode-card ${form.audienceFilter === 'valid_only' ? 'active' : ''}`}
+            onClick={() => setForm(f => ({ ...f, audienceFilter: 'valid_only' }))}>
+            <span className="mode-icon"><Icon name="shield" size={20} /></span>
+            <b>Only verified-valid leads</b>
+            <span className="muted">Sends only to addresses whose latest check came back VALID — unverified, risky, catch-all and invalid ones are held out of the queue.</span>
+            <span className="mode-foot"><Icon name="check" size={12} /> recommended · protects your sender reputation</span>
+          </button>
+        </div>
+        {form.audienceFilter === 'valid_only' && <div className="notice ok" style={{marginTop:12}}>
+          <b>Verified-valid only.</b> Contacts that were never checked (or are pending, risky, catch-all or invalid) will <b>not</b> receive this campaign.
+          Run verification first on the <Link href="/dashboard/verification">Verification page</Link> — every check costs 1 credit.
+        </div>}
+
+        <div className="notice" style={{marginTop:12}}>Campaign targeting currently uses lists only; saved segments are not applied. Addresses that bounced even once are never sent to, in any mode.</div>
       </div>
       <aside className="wizard-panel">
         <h2>Campaign settings</h2>
@@ -530,7 +555,8 @@ export default function NewCampaign() {
             : <>Pick at least one list on the Audience step and the finish time appears here.</>}
         </div>
         <div className="review-grid">
-          {[['Audience', `${form.listIds.length} lists`, `~${recipients} list memberships`],
+          {[['Audience', `${form.listIds.length} lists`, form.audienceFilter === 'valid_only'
+              ? `verified-valid only · ~${recipients} memberships` : `~${recipients} list memberships`],
             ['Senders', `${form.accountPool.length} accounts`, form.rotation],
             ['Sending mode', blast ? 'Email blast' : 'Human-paced', blast ? 'as fast as possible' : `one every ~${gap}s`],
             ['Email', '1', 'selected template']].map(([k, v, n]) => <div key={k} className="review-card"><span className="stat-label">{k}</span><b>{v}</b><span className="muted">{n}</span></div>)}

@@ -42,6 +42,9 @@ export default function VerificationCenter() {
   const [preview, setPreview] = useState([]);
   const [previewTotal, setPreviewTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');       // '' | status | UNVERIFIED
+  const [deepEmail, setDeepEmail] = useState('');
+  const [deepBusy, setDeepBusy] = useState(false);
+  const [deepResult, setDeepResult] = useState(null);
   const [selectedLists, setSelectedLists] = useState([]);
   const [selectedRows, setSelectedRows] = useState([]);
   const [unverifiedOnly, setUnverifiedOnly] = useState(true);
@@ -79,11 +82,23 @@ export default function VerificationCenter() {
     return () => clearInterval(t);
   }, [pending, loadStats, loadPreview]);
 
+  // Real-time balance: a pack bought in another tab (or an admin grant on the
+  // System page) shows up the moment this tab regains focus.
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') { loadStats(); loadPreview(); } };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
+  }, [loadStats, loadPreview]);
+
   const credits = stats?.credits || {};
   const counts = stats?.counts || {};
   const total = stats?.total || 0;
   const checked = Math.max(0, total - (counts.UNVERIFIED || 0));
   const pctChecked = total ? Math.round((checked / total) * 100) : 0;
+  // Plans include no credits — with an empty pack balance every run would be
+  // rejected by the API, so block it here with a clear path instead.
+  const noCredits = Number(credits.remaining) === 0;
 
   const listMap = useMemo(() => Object.fromEntries(lists.map(l => [l._id, l])), [lists]);
   const selectedListContacts = selectedLists.reduce((sum, id) => sum + (Number(listMap[id]?.count) || 0), 0);
@@ -100,6 +115,19 @@ export default function VerificationCenter() {
       loadStats(); loadPreview();
     } catch (e) { notify(toast, e); }
     finally { setBusy(''); }
+  };
+
+  // Deep check: one address, every method, explicit SEND / BOUNCE verdict.
+  const runDeepCheck = async () => {
+    const em = deepEmail.trim().toLowerCase();
+    if (!em || deepBusy || noCredits) return;
+    setDeepBusy(true); setDeepResult(null);
+    try {
+      const r = await post('/contacts/check', { email: em });
+      setDeepResult(r);
+      loadStats(); loadPreview();
+    } catch (e) { notify(toast, e); }
+    finally { setDeepBusy(false); }
   };
 
   const verifyLists = () => {
@@ -155,14 +183,61 @@ export default function VerificationCenter() {
         </div>
       </div>
 
-      <div className="card">
-        <div className="stat-label">Knowledge base · shared results</div>
-        <div style={{ fontSize:26, fontWeight:700 }}>{fmt(stats?.kbSize)}</div>
-        <div className="muted" style={{ fontSize:11.5, marginTop:6 }}>
-          Verified addresses remembered across the platform — a fresh result
-          served to you costs no extra work for anyone.
+    </div>
+
+    {/* ── DEEP CHECK · one address, every method, explicit verdict ── */}
+    <div className="card" style={{ marginTop:14 }}>
+      <div className="mini-row">
+        <div>
+          <h2 style={{ margin:0, fontSize:16 }}>Deep check · one address</h2>
+          <span className="muted" style={{ fontSize:12 }}>
+            Every method at once — dictionaries · DNS MX/A · catch-all probe · direct SMTP
+            mailbox proof · bounce history (suppression, IMAP/webhook events, real sends) —
+            then a clear <b>SEND</b> or <b>BOUNCE</b> verdict.
+          </span>
         </div>
       </div>
+      <div className="row" style={{ gap:8, marginTop:12 }}>
+        <input type="email" placeholder="someone@company.com" value={deepEmail}
+          onChange={e=>setDeepEmail(e.target.value)}
+          onKeyDown={e=>{ if(e.key==='Enter') runDeepCheck(); }} style={{ flex:1 }}/>
+        <button className="btn" disabled={deepBusy || noCredits || !deepEmail.trim()}
+          onClick={runDeepCheck} title={noCredits ? 'No verification credits — buy a pack first' : '1 credit per check'}>
+          {deepBusy ? 'Checking all methods…' : 'Check: send or bounce?'}
+        </button>
+      </div>
+      {noCredits && <p className="muted" style={{ fontSize:11.5, marginTop:8 }}>0 credits — buy a pack to run deep checks.</p>}
+
+      {deepResult && (() => {
+        const meta = {
+          send_confirmed: { cls:'ok', label:'SEND · confirmed', hint:'The receiving server accepted this exact mailbox — safest to send.' },
+          send_likely: { cls:'ok', label:'LIKELY SEND', hint:'Domain is healthy and strict; no direct mailbox proof — low bounce risk.' },
+          bounce: { cls:'danger', label:'BOUNCE · will not arrive', hint:'Do not send — suppressed, rejected or invalid. This address hard-fails.' },
+          review: { cls:'warn', label:'REVIEW', hint:'No verdict yet (greylist or temporary error) — try again in a few minutes.' }
+        }[deepResult.outcome] || { cls:'', label: deepResult.status, hint:'' };
+        return <div style={{ marginTop:14, border:'1px solid var(--border)', borderRadius:12, padding:14 }}>
+          <div className="mini-row">
+            <div><b style={{ fontSize:14 }}>{deepResult.email}</b>
+              <div className="muted" style={{ fontSize:12 }}>{meta.hint}</div></div>
+            <span className={`badge ${meta.cls}`} style={{ fontSize:13 }}>{meta.label}</span>
+          </div>
+          <div style={{ display:'grid', gap:7, marginTop:12 }}>
+            {(deepResult.methods || []).map((m, i) => <div key={i} className="row" style={{ gap:8, alignItems:'baseline' }}>
+              <span style={{ width:16, color: m.ok ? '#0f9d6e' : '#d64550', fontWeight:700 }}>{m.ok ? '✓' : '✗'}</span>
+              <b style={{ fontSize:12.5, minWidth:280 }}>{m.name}</b>
+              <span className="muted" style={{ fontSize:12 }}>{m.detail}</span>
+            </div>)}
+          </div>
+          <div className="muted" style={{ fontSize:11.5, marginTop:10 }}>
+            {deepResult.charged === false
+              ? (deepResult.freeReason === 'bounce_history'
+                  ? 'Free — bounce history answered instantly, no probe needed.'
+                  : 'Refunded — the check produced no verdict.')
+              : 'Charged 1 credit.'}
+            {deepResult.confidence ? ` · confidence: ${deepResult.confidence}` : ''}
+          </div>
+        </div>;
+      })()}
     </div>
 
     {/* ── STATUS DISTRIBUTION ── */}
@@ -238,10 +313,16 @@ export default function VerificationCenter() {
 
           <div className="divider" style={{ margin:'2px 0' }}/>
 
-          <button className="btn" disabled={!!busy || !selectedLists.length} onClick={verifyLists}>
+          {noCredits && <div className="notice warn" style={{ margin:0, fontSize:12 }}>
+            <b>0 verification credits</b> — plans don’t include any. Buy a pack
+            (Billing → Verification credit packs) or ask the owner to grant
+            credits on the System page, then run the check.
+          </div>}
+
+          <button className="btn" disabled={!!busy || noCredits || !selectedLists.length} onClick={verifyLists}>
             {busy === 'run' ? 'Queuing…' : `Verify ${selectedLists.length || ''} selected list(s)`}
           </button>
-          <button className="btn secondary" disabled={!!busy} onClick={verifyAllUnverified}>
+          <button className="btn secondary" disabled={!!busy || noCredits} onClick={verifyAllUnverified}>
             Verify ALL unchecked contacts
           </button>
 
@@ -269,7 +350,8 @@ export default function VerificationCenter() {
         </div>
         <div className="row" style={{ gap:8 }}>
           <span className="muted" style={{ fontSize:12 }}>{selectedRows.length} selected</span>
-          <button className="btn sm" disabled={!!busy || !selectedRows.length} onClick={verifyRows}>
+          <button className="btn sm" disabled={!!busy || noCredits || !selectedRows.length} onClick={verifyRows}
+            title={noCredits ? 'No verification credits — buy a pack first' : undefined}>
             {busy === 'run' ? 'Queuing…' : 'Verify selected'}
           </button>
         </div>
@@ -308,7 +390,8 @@ export default function VerificationCenter() {
               {c.verification?.verifiedAt ? new Date(c.verification.verifiedAt).toLocaleString(undefined, { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—'}
             </td>
             <td>
-              {c.verification?.status !== 'VALID' && <button className="btn ghost sm" disabled={!!busy}
+              {c.verification?.status !== 'VALID' && <button className="btn ghost sm" disabled={!!busy || noCredits}
+                title={noCredits ? 'No verification credits — buy a pack first' : 'Queue this address'}
                 onClick={() => runVerify({ contactIds: [c._id], ...(force ? { force: true } : {}) }, 'Contact queued')}>
                 Verify
               </button>}
@@ -325,9 +408,7 @@ export default function VerificationCenter() {
     <div className="card" style={{ marginTop:14 }}>
       <h2 style={{ margin:0, fontSize:16 }}>How credits work</h2>
       <div className="row" style={{ gap:8, flexWrap:'wrap', marginTop:10 }}>
-        <span className="chip">1 credit = 1 address checked</span>
-        <span className="chip">Duplicates free</span>
-        <span className="chip">Fresh re-checks free</span>
+        <span className="chip"><b>Every check costs 1 credit</b> — no free re-checks</span>
         <span className="chip">“Unknown” refunded automatically</span>
         <span className="chip">Errors refunded · auto-retried</span>
         <span className="chip">Credits never expire</span>

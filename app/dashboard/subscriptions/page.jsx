@@ -21,6 +21,7 @@ const SOURCE_LABEL = {
   free: 'Free workspace',
   stripe: 'Card prepaid term',
   crypto: 'USDT prepaid term',
+  crypto_test: 'Test mode — no payment',
   platform_manual_override: 'Manually assigned term',
   crypto_expired: 'USDT term ended',
   stripe_expired: 'Card term ended',
@@ -35,6 +36,7 @@ export default function Subscriptions() {
   const [sub, setSub] = useState(null);
   const [usage, setUsage] = useState(null);
   const [packs, setPacks] = useState([]);
+  const [testMode, setTestMode] = useState(false);
   const [invoices, setInvoices] = useState([]);
   const [intent, setIntent] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -44,6 +46,7 @@ export default function Subscriptions() {
       get('/billing/subscription').then(r => { if (r && !Array.isArray(r)) setSub(r); }),
       get('/billing/usage').then(r => { if (r && !Array.isArray(r)) setUsage(r); }),
       get('/billing/plans').then(r => {
+        setTestMode(!!r?.testMode);
         setPacks(Object.values(r?.addons || {}).filter(a => a.dimension === 'verification_credits'));
       }),
       get('/billing/invoices').then(r => setInvoices(Array.isArray(r) ? r : []))
@@ -62,6 +65,12 @@ export default function Subscriptions() {
   return <>
     <PageHead title="Subscriptions" subtitle="Plan, term, usage and credit packs — everything you are subscribed to"
       actions={<button className="btn ghost sm" onClick={load}><Icon name="refresh" size={14}/> Refresh</button>} />
+
+    {testMode && <div className="notice" role="status" style={{ marginBottom: 14 }}>
+      <b>CRYPTO TEST MODE is on</b> — every plan and pack checkout activates instantly
+      without payment or wallet. Remove <code>CRYPTO_TEST_MODE=true</code> from the
+      backend env to restore real payments.
+    </div>}
 
     {/* ── CURRENT SUBSCRIPTION ── */}
     <section className="billing-plan-summary" aria-label="Current subscription">

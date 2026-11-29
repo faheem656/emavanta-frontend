@@ -50,6 +50,7 @@ export default function CampaignEditor() {
           name: row.name || '', description: row.description || '', stream: currentStream,
           sendMode: row.sendMode || 'human', gapSeconds: row.gapSeconds || 60,
           templateId: row.templateId || '', listIds: row.listIds || [],
+          audienceFilter: row.audienceFilter === 'valid_only' ? 'valid_only' : 'all',
           accountPool: (row.accountPool || []).filter(accountId => eligibleIds.has(accountId)),
           rotation: row.rotation || 'round_robin',
           dailyCap: row.sendPolicy?.dailyCap || 50
@@ -86,6 +87,7 @@ export default function CampaignEditor() {
         name: form.name.trim(), description: form.description.trim(), stream: form.stream,
         sendMode: form.sendMode, gapSeconds: form.sendMode === 'human' ? gap : undefined,
         listIds: form.listIds, templateId: form.templateId, accountPool: form.accountPool,
+        audienceFilter: form.audienceFilter === 'valid_only' ? 'valid_only' : 'all',
         rotation: form.rotation,
         sendPolicy: {
           ...(campaign.sendPolicy || {}),
@@ -152,6 +154,11 @@ export default function CampaignEditor() {
             <span>{list.name || 'Untitled list'}</span><span className="muted">{list.count ?? 0}</span></label>)}
           {!lists.length && <div className="muted">No lists yet. Add contacts and create an audience list before launch.</div>}
         </div>
+        <label style={{ marginTop: 16 }}>Who gets included</label>
+        <select disabled={locked} value={form.audienceFilter || 'all'} onChange={e => setForm(f => ({ ...f, audienceFilter: e.target.value }))}>
+          <option value="all">All contacts (bounced, unsubscribed &amp; suppressed always skipped)</option>
+          <option value="valid_only">Only verified-valid leads (latest check = VALID)</option>
+        </select>
       </section>
 
       <aside className="card luxe-card">

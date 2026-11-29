@@ -103,8 +103,7 @@ export default function Pricing(){
         </div>)}
       </div>
       <div className="strip" style={{marginTop:22}}>
-        <span className="chip">1 credit = 1 address checked</span>
-        <span className="chip">Duplicates free (same list · fresh re-check)</span>
+        <span className="chip">Every check costs 1 credit — no free re-checks</span>
         <span className="chip">“Unknown” results refunded automatically</span>
         <span className="chip">Errors refunded · auto-retried free</span>
         <span className="chip">Credits never expire</span>
@@ -136,7 +135,7 @@ export default function Pricing(){
         ['Do mailbox slots include a mailbox?','No. They allow you to connect that many of your own Google/Microsoft/SMTP/ESP accounts. You pay your provider directly.'],
         ['Can I change plans mid-cycle?','Upgrades apply immediately with proration; downgrades take effect at the end of the period. Your data stays available and becomes read-only before archival.'],
         ['Do you provide an email API or mailboxes?','No. We do not provide email-sending APIs, IPs or mailbox supply. You connect your own provider; our internal service only powers the dashboard.'],
-        ['How do verification credits work?','1 credit = 1 address checked, and no plan includes any — verification is bought separately as one-time packs that never expire. Checking the same address again while the result is fresh is free, and “unknown” results are refunded automatically.'],
+        ['How do verification credits work?','Every check costs 1 credit, and no plan includes any — verification is bought separately as one-time packs that never expire. “Unknown” results are refunded automatically; bounce/complaint protection is always free.'],
         ['Is verification 100% accurate?','No verifier can honestly promise that. We combine syntax, disposable/role/typo dictionaries, DNS MX checks and an SMTP catch-all probe — strong signal for blocking hard bounces — but mailbox-level existence is never guaranteed without contacting the server directly.'],
         ['Do you offer GDPR compliance?','No compliance certification is marketed. The customer is the sender/controller and is responsible for their messages. We provide privacy and hygiene tooling, and a lawyer-reviewed Terms/DPA.']
       ]}/>

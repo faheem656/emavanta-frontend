@@ -5,6 +5,7 @@ import { get, post, patch, del } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
 import Modal from '../../../components/Modal';
 import FullPageDialog from '../../../components/FullPageDialog';
+import SlideOver from '../../../components/SlideOver';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { parseCSV, guessMapping, buildContacts } from '../../../lib/csv';
@@ -56,6 +57,10 @@ export default function Contacts(){
  const [verifFilter,setVerifFilter]=useState('');   // '' | UNVERIFIED | status
  const [vStats,setVStats]=useState(null);          // GET /contacts/verification-stats
  const [verifyBusy,setVerifyBusy]=useState(false);
+ const [detail,setDetail]=useState(null);          // contact-detail slide-over
+ const [detailData,setDetailData]=useState(null);
+ const [detailBusy,setDetailBusy]=useState(false);
+ const [exporting,setExporting]=useState(false);
 
  const loadStats = () => get('/contacts/verification-stats').then(r=>setVStats(r)).catch(()=>{});
 
@@ -174,9 +179,36 @@ export default function Contacts(){
  };
  const listName = id => lists.find(l=>l._id===id)?.name || id;
 
+ // ── Full-detail export (same filters as the table) ──
+ const exportContacts = async () => {
+  if (exporting) return;
+  setExporting(true);
+  try {
+   const q = new URLSearchParams({...(search ? {search}:{}),...(listFilter ? {listId:listFilter}:{}),
+     ...(verifFilter ? {verification:verifFilter}:{})});
+   const r = await get(`/contacts/export?${q}`);
+   if (!r?.csv) { toast('Nothing to export yet','warn'); return; }
+   const blob = new Blob([r.csv], { type:'text/csv;charset=utf-8' });
+   const url = URL.createObjectURL(blob);
+   const a = document.createElement('a');
+   a.href = url; a.download = r.filename || 'contacts-export.csv'; a.click();
+   URL.revokeObjectURL(url);
+   toast({ title:`Exported ${r.total ?? 0} contact(s)`, message:'CSV includes profile, verification + TRAP RISK, suppression and personalization fields.' });
+  } catch(e){ notify(toast,e); } finally { setExporting(false); }
+ };
+
+ // ── Contact detail slide-over (profile · verification · activity) ──
+ const openDetail = async c => {
+  setDetail(c); setDetailData(null); setDetailBusy(true);
+  try { setDetailData(await get(`/contacts/${c._id}`)); }
+  catch(e){ notify(toast,e); } finally { setDetailBusy(false); }
+ };
+
  return <>
   <PageHead title="Contacts" subtitle="Lists, categories, dedupe and streaming CSV import"
    actions={<div className="row"><input placeholder="Search contacts…" value={search} onChange={e=>{setPage(0);setSearch(e.target.value);}}/>
+    <button className="btn secondary sm" onClick={exportContacts} disabled={exporting} title="Download every field as CSV (uses the current filters)">
+      <Icon name="download" size={15}/> {exporting?'Exporting…':'Export CSV'}</button>
     <button className="btn secondary sm" onClick={()=>{setCsvOpen(true);setStep('upload');}}><Icon name="download" size={15}/> Upload CSV</button>
     <button className="btn ghost sm" onClick={()=>setPersonalizeOpen(true)}><Icon name="mail" size={15}/> Personalization</button>
     <button className="btn ghost sm" onClick={()=>{setPasteListId(listFilter);setBulkOpen(true);}}>Paste emails</button>
@@ -294,7 +326,8 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
        <b>{selected.length} selected</b><span className="muted">Selection is for this page only</span>
        <select value={targetList} onChange={e=>setTargetList(e.target.value)} aria-label="Destination list"><option value="">Choose list…</option>{lists.map(l=><option key={l._id} value={l._id}>{l.name}</option>)}</select>
        <button className="btn secondary sm" disabled={!selected.length||actionBusy||contactsLoading} onClick={()=>doBulk('add_to_list')}>Add to list</button>
-       <button className="btn sm" disabled={!selected.length||verifyBusy||contactsLoading} onClick={()=>verifyContacts(selected)} title="1 credit per real check · fresh duplicates free">
+       <button className="btn sm" disabled={!selected.length||verifyBusy||contactsLoading||(vStats?.credits?.remaining===0)} onClick={()=>verifyContacts(selected)}
+         title={vStats?.credits?.remaining===0?'No verification credits — buy a pack in Billing':'1 credit per check — every run'}>
          {verifyBusy?'Queuing…':'Verify selected'}</button>
        <button className="btn ghost sm" disabled={!selected.length||actionBusy||contactsLoading} onClick={()=>doBulk('delete')}>Delete selected</button>
      </div>
@@ -312,7 +345,9 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
      <table><thead><tr><th><input type="checkbox" disabled={contactsLoading} aria-label="Select all contacts on this page" checked={visible.length>0 && visible.every(c=>selected.includes(c._id))} onChange={e=>setSelected(e.target.checked?visible.map(c=>c._id):[])} /></th><th>Contact</th><th>Company</th><th>Categories</th><th>Status</th><th>Verified</th><th></th></tr></thead><tbody>
       {visible.map(c=><tr key={c._id}>
        <td><input type="checkbox" aria-label={`Select ${c.email}`} checked={selected.includes(c._id)} onChange={()=>toggleSelected(c._id)} /></td>
-       <td><div className="row"><span className="avatar">{(c.email||'?')[0].toUpperCase()}</span>
+       <td><div className="row contact-open" onClick={()=>openDetail(c)} title="Open full detail" role="button" tabIndex={0}
+         onKeyDown={e=>{if(e.key==='Enter')openDetail(c);}}>
+        <span className="avatar">{(c.email||'?')[0].toUpperCase()}</span>
         <div><b>{c.firstName||c.email.split('@')[0]}</b><div className="muted" style={{fontSize:11}}>{c.email}</div></div></div></td>
        <td>{c.company||'—'}</td>
        <td><div className="row" style={{gap:4}}>{(c.listIds||[]).length
@@ -321,13 +356,20 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
        <td><span className={`badge ${c.status === 'bounced' ? 'danger' : c.status === 'unsubscribed' ? 'warn' : 'ok'}`}>
          {c.status || 'subscribed'}</span>
         <div className="muted" style={{fontSize:11}}>{c.consentSource ? `consent · ${c.consentSource}` : 'consent · not recorded'}</div></td>
-       <td>{(() => { const v = effVerification(c); return v
-        ? <span className={`badge ${{VALID:'ok',INVALID:'danger',CATCH_ALL:'warn',RISKY:'warn',ERROR:'warn',PENDING:'',UNKNOWN:''}[v.status]||''}`}
+       <td>{(() => { const v = effVerification(c);
+        const trap = v ? (v.trapRisk || (v.riskFlags||[]).find(f=>String(f).startsWith('trap_risk'))||null) : null;
+        const trapLvl = trap==='trap_risk_high'?'high':trap==='trap_risk_medium'?'medium':trap;
+        return v
+        ? <><span className={`badge ${{VALID:'ok',INVALID:'danger',CATCH_ALL:'warn',RISKY:'warn',ERROR:'warn',PENDING:'',UNKNOWN:''}[v.status]||''}`}
             title={v.reason||''}>{v.status==='CATCH_ALL'?'catch-all':v.status.toLowerCase()}</span>
+          {trapLvl && <span className={`badge ${trapLvl==='high'?'danger':'warn'}`} style={{marginLeft:4}}
+            title="TRAP RISK — typo · domain age · MX shape · patterns · bounce history">trap:{trapLvl}</span>}</>
         : <span className="muted" style={{fontSize:11}}>not checked</span>; })()}</td>
-       <td><button className="btn ghost sm" onClick={()=>openEditor(c)}><Icon name="contacts" size={14}/> Lists</button>
-        {c.verification?.status!=='VALID' && <button className="btn ghost sm" disabled={verifyBusy}
-          onClick={()=>verifyContacts([c._id])} aria-label={`Verify ${c.email}`} title="Verify this address (1 credit if a real check is needed)">Verify</button>}
+       <td><button className="btn ghost sm" onClick={()=>openDetail(c)} aria-label={`View ${c.email}`} title="Full detail"><Icon name="eye" size={14}/> View</button>
+        <button className="btn ghost sm" onClick={()=>openEditor(c)}><Icon name="contacts" size={14}/> Lists</button>
+        {c.verification?.status!=='VALID' && <button className="btn ghost sm" disabled={verifyBusy||vStats?.credits?.remaining===0}
+          onClick={()=>verifyContacts([c._id])} aria-label={`Verify ${c.email}`}
+          title={vStats?.credits?.remaining===0?'No verification credits — buy a pack in Billing':'Verify this address (1 credit if a real check is needed)'}>Verify</button>}
         <button className="btn ghost sm" disabled={actionBusy} onClick={()=>doBulk('delete',[c._id])} aria-label={`Delete ${c.email}`}>Delete</button></td>
       </tr>)}
       {contactsLoading && !visible.length && [0,1,2,3,4].map(r=><tr key={`sk${r}`} aria-hidden="true">
@@ -361,5 +403,103 @@ at every scale.</h3><p>Tokens bring contact details into your templates. CSV imp
     {!lists.length&&<span className="muted">Create a list first.</span>}
    </div>
   </Modal>}
+
+  {/* ── Contact detail: profile · verification + TRAP RISK · suppression · activity ── */}
+  {detail && <SlideOver title={detail.firstName || detail.email.split('@')[0]}
+   subtitle={detail.email} width={560} onClose={()=>{setDetail(null);setDetailData(null);}}
+   footer={<>
+    <span className="muted" style={{marginRight:'auto',fontSize:12}}>1 credit per re-check</span>
+    <button className="btn secondary" onClick={()=>{setDetail(null);setDetailData(null);}}>Close</button>
+    {detail.verification?.status!=='VALID' && <button className="btn" disabled={verifyBusy||vStats?.credits?.remaining===0}
+      onClick={()=>{verifyContacts([detail._id]);setDetail(null);}}
+      title={vStats?.credits?.remaining===0?'No verification credits — buy a pack in Billing':'Run a live check (1 credit)'}>
+      {verifyBusy?'Queuing…':'Verify now'}</button>}
+   </>}>
+   {detailBusy && <div className="empty">Loading full detail…</div>}
+   {!detailBusy && detailData && (() => {
+    const c = detailData.contact || detail;
+    const v = effVerification(c);
+    const trap = v?.trapRisk || ((v?.riskFlags||[]).includes('trap_risk_high') ? 'high'
+      : (v?.riskFlags||[]).includes('trap_risk_medium') ? 'medium' : null);
+    const ev = detailData.events || [];
+    const st = detailData.stats || {};
+    const sup = detailData.suppression;
+    const Row = ({k, children}) => <div className="detail-row"><span>{k}</span><div>{children}</div></div>;
+    return <div className="contact-detail">
+     {/* Profile */}
+     <div className="detail-hero">
+      <span className="avatar" style={{width:46,height:46,fontSize:19}}>{(c.email||'?')[0].toUpperCase()}</span>
+      <div style={{minWidth:0}}>
+       <b style={{fontSize:16}}>{[c.firstName,c.lastName].filter(Boolean).join(' ') || c.email.split('@')[0]}</b>
+       <div className="muted" style={{fontSize:12.5,wordBreak:'break-all'}}>{c.email}</div>
+       <div className="row" style={{gap:6,marginTop:6,flexWrap:'wrap'}}>
+        <span className={`badge ${c.status==='bounced'?'danger':c.status==='unsubscribed'?'warn':'ok'}`}>{c.status||'subscribed'}</span>
+        {v ? <span className={`badge ${{VALID:'ok',INVALID:'danger',CATCH_ALL:'warn',RISKY:'warn',ERROR:'warn',PENDING:'',UNKNOWN:''}[v.status]||''}`}
+          title={v.reason||''}>{v.status==='CATCH_ALL'?'catch-all':String(v.status).toLowerCase()}</span>
+         : <span className="badge">not checked</span>}
+        {trap && <span className={`badge ${trap==='high'?'danger':'warn'}`} title="TRAP RISK — typo · domain age · MX shape · patterns · bounce history">
+          trap risk: {trap}</span>}
+       </div>
+      </div>
+     </div>
+
+     {/* Suppression — the absolute "never send again" ledger */}
+     {sup && <div className="notice warn" style={{marginTop:12}}>
+      <b>Never send again</b> — on the suppression ledger ({sup.reason||'bounced'}) since {String(sup.createdAt||'').slice(0,10)}. Campaigns and automations skip this address automatically.
+     </div>}
+
+     {/* Verification detail */}
+     <div className="detail-section">
+      <h4>Verification</h4>
+      {v ? <>
+       <Row k="Status"><b>{v.status}</b> {v.reason?`· ${String(v.reason).replace(/_/g,' ')}`:''}</Row>
+       <Row k="Confidence">{v.confidence||'—'}</Row>
+       {trap && <Row k="TRAP RISK"><b className={trap==='high'?'':''}>{trap}</b>
+        <span className="muted"> — typo · domain age · MX shape · patterns · bounce history</span></Row>}
+       {(v.riskFlags||[]).length>0 && <Row k="Risk flags"><div className="row" style={{gap:4,flexWrap:'wrap'}}>
+        {v.riskFlags.map(f=><span className="badge warn" key={f}>{String(f).slice(0,42)}</span>)}</div></Row>}
+       <Row k="Checked">{v.verifiedAt?new Date(v.verifiedAt).toLocaleString():'—'}</Row>
+      </> : <span className="muted">Never checked — run a live multi-method check (1 credit).</span>}
+     </div>
+
+     {/* Profile fields */}
+     <div className="detail-section">
+      <h4>Profile</h4>
+      <Row k="Company">{c.company||'—'}</Row>
+      <Row k="Job title">{c.title||'—'}</Row>
+      <Row k="Phone">{c.phone||'—'}</Row>
+      <Row k="Location">{[c.city,c.country].filter(Boolean).join(', ')||'—'}</Row>
+      <Row k="Lists">{(detailData.lists||[]).length
+        ? <div className="row" style={{gap:4,flexWrap:'wrap'}}>{detailData.lists.map(l=><span className="badge" key={l.id}>{l.name}</span>)}</div>
+        : <span className="muted">uncategorised</span>}</Row>
+      <Row k="Tags">{(c.tags||[]).length
+        ? <div className="row" style={{gap:4,flexWrap:'wrap'}}>{c.tags.map(t=><span className="badge" key={t}>{t}</span>)}</div>
+        : <span className="muted">—</span>}</Row>
+      <Row k="Consent">{c.consentSource?`recorded · ${c.consentSource}`:'not recorded'}</Row>
+      <Row k="Added">{c.createdAt?new Date(c.createdAt).toLocaleString():'—'}</Row>
+      {c.customFields && Object.keys(c.customFields).length>0 && <Row k="Custom fields">
+       <div className="row" style={{gap:4,flexWrap:'wrap'}}>
+        {Object.entries(c.customFields).map(([k,val])=><span className="badge" key={k}>{k}: {String(val).slice(0,28)}</span>)}</div></Row>}
+     </div>
+
+     {/* Sending activity */}
+     <div className="detail-section">
+      <h4>Activity</h4>
+      <div className="row" style={{gap:8,flexWrap:'wrap',marginTop:2}}>
+       {[['Sent',st.sent],['Opened',st.opened],['Clicked',st.clicked],['Bounced',st.bounced]].map(([k,n])=>
+        <span className="badge" key={k} style={{padding:'6px 10px'}}>{k}: <b>{n||0}</b></span>)}
+      </div>
+      {ev.length>0 && <div style={{marginTop:10,display:'grid',gap:6}}>
+       {ev.slice(0,8).map((e,i)=><div key={e._id||i} className="row" style={{gap:8,fontSize:12}}>
+        <span className={`badge ${{bounced:'danger',complained:'danger',unsubscribed:'warn',sent:'',opened:'ok',clicked:'ok'}[e.type]||''}`}>{e.type}</span>
+        <span className="muted">{String(e.createdAt||'').slice(0,16).replace('T',' ')}</span>
+        {e.campaignId && <span className="muted" style={{fontSize:11}}>campaign</span>}
+       </div>)}
+      </div>}
+      {!ev.length && <p className="muted" style={{fontSize:12,marginTop:8}}>No sends yet for this contact.</p>}
+     </div>
+    </div>;
+   })()}
+  </SlideOver>}
  </>;
 }

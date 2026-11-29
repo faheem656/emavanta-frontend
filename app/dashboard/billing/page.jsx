@@ -131,6 +131,7 @@ export default function Billing() {
 
   const [addonLabels, setAddonLabels] = useState({});
   const [packs, setPacks] = useState([]);   // one-time verification credit packs
+  const [testMode, setTestMode] = useState(false); // CRYPTO_TEST_MODE=true
   const [cancelBusy, setCancelBusy] = useState('');
   const [cancelError, setCancelError] = useState('');
 
@@ -182,6 +183,7 @@ export default function Billing() {
           }
 
           setAddonLabels(map);
+          setTestMode(!!response?.testMode);
           setPacks(
             Object.values(response?.addons || {}).filter(
               addon => addon.dimension === 'verification_credits'
@@ -334,6 +336,12 @@ export default function Billing() {
         }
       />
 
+      {testMode && <div className="notice" role="status" style={{ marginBottom: 14 }}>
+        <b>CRYPTO TEST MODE is on</b> — plan and add-on checkouts activate instantly:
+        no wallet connect, no card, nothing is charged. Remove
+        <code> CRYPTO_TEST_MODE=true</code> from the backend env to restore real payments.
+      </div>}
+
       {/* CURRENT SUBSCRIPTION */}
 
       <section
@@ -359,11 +367,13 @@ export default function Billing() {
                 ? 'crypto'
                 : isFreePlan
                   ? 'Free workspace plan'
-                  : sub?.source === 'crypto'
-                    ? 'USDT prepaid term'
-                    : sub?.source === 'stripe'
-                      ? 'Card prepaid term'
-                      : 'Plan term'}
+                  : sub?.source === 'crypto_test'
+                    ? 'Test mode — no payment'
+                    : sub?.source === 'crypto'
+                      ? 'USDT prepaid term'
+                      : sub?.source === 'stripe'
+                        ? 'Card prepaid term'
+                        : 'Plan term'}
             </p>
           </div>
 

@@ -60,6 +60,19 @@ export default function CheckoutPanel({ intent, onClose, onPaid, onSubmitted }) 
       .then(r => {
         if (!alive) return;
         if (r?.free) { setReceipt({ free: true, plan: r.plan }); onPaid?.(r); return; }
+        // CRYPTO_TEST_MODE=true → the server granted it right here: no wallet,
+        // no card, no session. Straight to the receipt.
+        if (r?.testMode && r?.granted) {
+          setReceipt({ testMode: true, plan: r.plan, description: r.description, invoiceId: r.invoiceId,
+            creditsAdded: Number(r.creditsAdded || 0),
+            ...(r.kind === 'plan' && r.plan ? { subscription: { plan: r.plan } } : {}) });
+          toast({ title: 'Activated — test mode',
+            message: r.creditsAdded
+              ? `${Number(r.creditsAdded).toLocaleString()} verification credits added — usable right now. No money was charged.`
+              : 'CRYPTO_TEST_MODE is on: no wallet, no card, nothing was charged — everything else is live.' });
+          onPaid?.(r);
+          return;
+        }
         if (!r?.sessionId) { setStartError({ message: 'The checkout did not return an order. Please try again.' }); return; }
         setSession(r);
       })
@@ -231,7 +244,12 @@ export default function CheckoutPanel({ intent, onClose, onPaid, onSubmitted }) 
 
     {stage === 'done' && <div className="pay-done">
       <div className="pay-check"><Icon name="check" size={26} /></div>
-      <h3>{receipt?.free ? 'You are on the Free plan' : 'Payment successful'}</h3>
+      <h3>{receipt?.free ? 'You are on the Free plan' : receipt?.testMode ? 'Activated — test mode' : 'Payment successful'}</h3>
+      {receipt?.testMode && <div className="notice ok" style={{ marginTop: 10 }}>
+        <b>No payment was collected</b> — CRYPTO_TEST_MODE=true granted this
+        checkout instantly (no wallet, no card).{receipt.description ? <><br/>{receipt.description}</> : null}
+        {receipt?.creditsAdded > 0 && <><br/><b>{Number(receipt.creditsAdded).toLocaleString()} verification credits are in your balance and usable right now</b> — spent exactly like credits from a real purchase.</>}
+      </div>}
       {receipt?.invoice && <p className="muted">
         {receipt.invoice.number} · ${receipt.invoice.amount} charged · {receipt.invoice.method}</p>}
       {receipt?.limits && <div className="pay-limits">
