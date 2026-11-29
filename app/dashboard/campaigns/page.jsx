@@ -50,9 +50,8 @@ export default function Campaigns(){
  const stats = useMemo(() => {
   const sent = items.reduce((n,c)=>n+(c.stats?.sent||0),0);
   const queued = items.reduce((n,c)=>n+(c.stats?.queued||0),0);
-  const replied = items.reduce((n,c)=>n+(c.stats?.replied||0),0);
   const active = items.filter(c=>c.status==='queued').length;
-  return { sent, queued, replied, active, rate: sent ? ((replied/sent)*100).toFixed(1) : '0.0' };
+  return { sent, queued, active };
  }, [items]);
 
  const visible = items.filter(c => (filter==='all'||c.status===filter)
@@ -115,8 +114,7 @@ export default function Campaigns(){
    {[
     ['Active',stats.active,'#2563eb','campaigns live'],
     ['Queued',stats.queued,'#7c3aed','ready to send'],
-    ['Sent',stats.sent,'#0f9d6e','across all campaigns'],
-    ['Reply rate',`${stats.rate}%`,'#b58a3a','tracked replies']
+    ['Sent',stats.sent,'#0f9d6e','across all campaigns']
    ].map(([label,value,color,note],i)=><div className="card stat-card" key={label}>
      <div className="stat-label">{label}</div><div className="stat" style={{color}}>{value}</div>
      <div className="muted" style={{fontSize:11}}>{note}</div>

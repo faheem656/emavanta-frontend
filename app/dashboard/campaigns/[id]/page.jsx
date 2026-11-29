@@ -93,17 +93,32 @@ export default function CampaignDetail(){
  const c = data.campaign || {};
  const s = data.summary || {}, p = data.percentages || {};
  const days = Object.entries(data.timeline || {}).slice(-7).map(([day,v]) => ({ label:day.slice(5), value:v.sent||0, color:'#2563eb' }));
- // Live counters while the audience is copied in chunks. When the backend is
- // slow or unreachable the poll backs off (15s → 30s → 60s) instead of hammering
- // it every 15 seconds and flooding the console with timeout errors.
- const [pollDelay, setPollDelay] = useState(15000);
+ // Live counters: progress every 5s; the funnel/summary quietly every 3rd tick
+ // (~15s, no spinner) so the Queued/sent cards move in real time too. When the
+ // backend is slow or unreachable the poll backs off (→30s →60s) instead of
+ // hammering it and flooding the console with timeout errors.
+ const [pollDelay, setPollDelay] = useState(5000);
  useEffect(() => {
   if (!id) return;
   let alive = true;
+  let ticks = 0;
   const tick = async () => {
+   ticks += 1;
    try {
     const r = await getStrict(`/campaigns/${encodeURIComponent(id)}/progress`);
-    if (alive) { setProg(r); setPollDelay(d => (d === 15000 ? d : 15000)); }
+    if (alive) setProg(r);
+    if (alive && ticks % 3 === 0) {
+     try {
+      const tr = await get(`/campaigns/${encodeURIComponent(id)}/tracking?eventSkip=0&eventLimit=100`);
+      if (alive && tr && !Array.isArray(tr)) setData(d => ({
+       ...tr,
+       // Keep pages the user already expanded via "load more".
+       events: (tr.events || []).length >= (d.events || []).length ? tr.events : d.events,
+       eventsTotal: tr.eventsTotal ?? d.eventsTotal
+      }));
+     } catch { /* keep the last snapshot */ }
+    }
+    if (alive) setPollDelay(d => (d === 5000 ? d : 5000));
    } catch { if (alive) setPollDelay(d => Math.min(60000, d * 2)); }
   };
   tick();
@@ -248,8 +263,8 @@ export default function CampaignDetail(){
      <div className="muted" style={{fontSize:11}}>Pause between emails</div>
      <b>{pace.gapSeconds}s</b></div>}
     <div style={{minWidth:120}}>
-     <div className="muted" style={{fontSize:11}}>Daily limit</div>
-     <b>{pace.dailyCap}/mailbox/day</b></div>
+     <div className="muted" style={{fontSize:11}}>Daily limit (this campaign)</div>
+     <b>{pace.dailyCap}/day{prog?.daily ? ` · ${Number(prog.daily.sent || 0).toLocaleString()} sent today` : ''}</b></div>
     <div style={{minWidth:170}}>
      <div className="muted" style={{fontSize:11}}>Sending window</div>
      <b>{pace.startTime}–{pace.endTime}</b>
