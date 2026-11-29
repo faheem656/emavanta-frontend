@@ -235,7 +235,15 @@ export default function VerificationCenter() {
                   : 'Refunded — the check produced no verdict.')
               : 'Charged 1 credit.'}
             {deepResult.confidence ? ` · confidence: ${deepResult.confidence}` : ''}
+            {deepResult.confidenceScore != null
+              ? ` · score ${deepResult.confidenceScore}/100 (${deepResult.confidenceBand || '—'})`
+              : ''}
           </div>
+          {deepResult.confidenceReasons?.length > 0 && (
+            <div className="muted" style={{ fontSize:11, marginTop:4 }}>
+              {deepResult.confidenceReasons.join(' · ')}
+            </div>
+          )}
         </div>;
       })()}
     </div>

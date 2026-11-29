@@ -231,18 +231,19 @@ export default function NewCampaign() {
   };
 
   const runPreflight = async () => {
-    const c = await saveDraft(); if (!c) return;
-    try { setPreflight(await post(`/campaigns/${c._id}/preflight`, {})); } catch (e) { notify(toast, e); }
+    const c = await saveDraft(); if (!c?._id) return;
+    try { setPreflight(await post(`/campaigns/${encodeURIComponent(c._id)}/preflight`, {})); } catch (e) { notify(toast, e); }
   };
   const askLaunch = async () => {
-    const c = await saveDraft(); if (!c) return;
-    try { const info = await post(`/campaigns/${c._id}/launch`, { confirm: false }); setLaunchInfo(info); setConfirmOpen(true); }
+    const c = await saveDraft(); if (!c?._id) return;
+    try { const info = await post(`/campaigns/${encodeURIComponent(c._id)}/launch`, { confirm: false }); setLaunchInfo(info); setConfirmOpen(true); }
     catch (e) { notify(toast, e); }
   };
   const confirmLaunch = async () => {
     try {
+      if (!created?._id) { toast({ title: 'Campaign not saved yet', level: 'warn', message: 'Save the draft first, then launch.' }); return; }
       const scheduleFor = blast && form.schedule === 'later' ? new Date(form.startAt).toISOString() : null;
-      const r = await post(`/campaigns/${created._id}/launch`, { confirm: true, ...(scheduleFor ? { startAt: scheduleFor } : {}) });
+      const r = await post(`/campaigns/${encodeURIComponent(created._id)}/launch`, { confirm: true, ...(scheduleFor ? { startAt: scheduleFor } : {}) });
       toast(r.message || `${r.queued || 0} recipients queued — ${blast ? 'blast' : 'human-paced'} sending`);
       setConfirmOpen(false);
       clearDraft();
@@ -523,8 +524,10 @@ export default function NewCampaign() {
         <label>Send to</label>
         <input value={testTo} onChange={e => setTestTo(e.target.value)} placeholder="you@yourdomain.com" />
         <button className="btn secondary sm" style={{ marginTop: 10 }} onClick={async () => {
-          const c = await saveDraft(); if (!c) return;
-          try { const r = await post(`/campaigns/${c._id}/test-send`, { email: testTo }); setTestInfo(r); toast('Test email sent'); }
+          const c = await saveDraft();
+          if (!c) return; // saveDraft already toasts the exact reason
+          if (!c._id) { toast({ title: 'Campaign was not saved', level: 'warn', message: 'Fix the highlighted fields, then send the test again.' }); return; }
+          try { const r = await post(`/campaigns/${encodeURIComponent(c._id)}/test-send`, { email: testTo }); setTestInfo(r); toast('Test email sent'); }
           catch (e) { notify(toast, e); }
         }}><Icon name="mail" size={14} /> Send test</button>
         {testInfo && <div className="notice ok" style={{ marginTop: 10 }}>Test queued to {testTo || 'your address'}. Tracking links included.</div>}

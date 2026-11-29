@@ -228,7 +228,8 @@ export default function Campaigns(){
   {testTarget && <Modal title={`Send test · ${testTarget.name}`} onClose={()=>setTestTarget(null)}
    footer={<><button className="btn secondary" onClick={()=>setTestTarget(null)}>Close</button>
     <button className="btn" disabled={!/^\S+@\S+\.\S+$/.test(testEmail)} onClick={async()=>{
-     try{ const r=await post(`/campaigns/${testTarget._id}/test-send`,{email:testEmail}); setTestResult(r); toast('Test sent and tracked'); }
+     if (!testTarget?._id) { toast('Campaign not found — refresh the list','warn'); return; }
+     try{ const r=await post(`/campaigns/${encodeURIComponent(testTarget._id)}/test-send`,{email:testEmail}); setTestResult(r); toast('Test sent and tracked'); }
      catch(e){ notify(toast, e); }
     }}><Icon name="send" size={14}/> Send test</button></>}>
    <p className="muted">Sends the campaign template through the connected account with live open/click tracking.</p>

@@ -453,7 +453,11 @@ at every scale.</h3><p>Tokens bring contact details into your templates. CSV imp
       <h4>Verification</h4>
       {v ? <>
        <Row k="Status"><b>{v.status}</b> {v.reason?`· ${String(v.reason).replace(/_/g,' ')}`:''}</Row>
-       <Row k="Confidence">{v.confidence||'—'}</Row>
+       <Row k="Confidence">{v.confidence||'—'}
+        {typeof v.confidenceScore === 'number' && <>
+         <b> · {v.confidenceScore}/100</b>
+         <span className="muted"> — all signals combined (trap · auth · SMTP · history)</span>
+        </>}</Row>
        {trap && <Row k="TRAP RISK"><b className={trap==='high'?'':''}>{trap}</b>
         <span className="muted"> — typo · domain age · MX shape · patterns · bounce history</span></Row>}
        {(v.riskFlags||[]).length>0 && <Row k="Risk flags"><div className="row" style={{gap:4,flexWrap:'wrap'}}>

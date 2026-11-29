@@ -110,7 +110,7 @@ export default function CampaignDetail(){
   const t = setInterval(tick, pollDelay);
   return () => { alive = false; clearInterval(t); };
  }, [id, pollDelay]);
- const launch = async () => { try { const r = await post(`/campaigns/${id}/launch`,{confirm:true}); toast(r.message || `${r.queued||0} recipients queued`); load(); }
+ const launch = async () => { if (!id) { toast('Campaign not found — reload the page','warn'); return; } try { const r = await post(`/campaigns/${encodeURIComponent(id)}/launch`,{confirm:true}); toast(r.message || `${r.queued||0} recipients queued`); load(); }
   catch(e){ notify(toast, e); } };
  const cancelSchedule = async () => { try { const r = await del(`/campaigns/${encodeURIComponent(id)}/schedule`); toast(r.message || 'Schedule cancelled'); load(); }
   catch(e){ notify(toast, e); } };
@@ -124,11 +124,14 @@ export default function CampaignDetail(){
   } catch (e) { notify(toast, e); } finally { setSendersBusy(false); }
  };
 
- const pause = async () => { try { await post(`/campaigns/${id}/pause`,{}); toast('Campaign paused'); load(); }
+ const pause = async () => { if (!id) return; try { await post(`/campaigns/${encodeURIComponent(id)}/pause`,{}); toast('Campaign paused'); load(); }
   catch(e){ notify(toast, e); } };
- const runPreflight = async () => { try { setPreflight(await post(`/campaigns/${id}/preflight`,{})); }
+ const runPreflight = async () => { if (!id) { toast('Campaign not found — reload the page','warn'); return; } try { setPreflight(await post(`/campaigns/${encodeURIComponent(id)}/preflight`,{})); }
   catch(e){ notify(toast, e); } };
- const sendTest = async () => { try { const r = await post(`/campaigns/${id}/test-send`,{email:testEmail}); setTestResult(r); toast('Test accepted by the provider; check the inbox'); load(); }
+ const sendTest = async () => {
+  if (!id) { toast('Campaign not found — reload the page','warn'); return; }
+  if (!testEmail) { toast('Enter the test recipient first','warn'); return; }
+  try { const r = await post(`/campaigns/${encodeURIComponent(id)}/test-send`,{email:testEmail}); setTestResult(r); toast('Test accepted by the provider; check the inbox'); load(); }
   catch(e){ notify(toast, e); } };
 
  const cards = [
@@ -161,6 +164,13 @@ export default function CampaignDetail(){
     <button className="btn sm" onClick={launch}>Launch now</button>
     <button className="btn ghost sm" onClick={cancelSchedule}>Cancel schedule</button>
    </div>
+  </div>}
+
+  {c.status === 'queued' && (c.sendMode || 'human') !== 'blast' && <div className="notice ok" style={{marginTop:12}}>
+   <b>Live campaign</b> — new contacts from your lists
+   {c.audienceFilter === 'valid_only' ? ' whose latest check is <b>VALID</b> ' : ' '}
+   are added automatically and keep sending until <b>you</b> press Pause. Nothing is ever sent to
+   bounced, unsubscribed or suppressed addresses.
   </div>}
 
   {prog?.intake && prog.intake.status !== 'idle' && <div className={`intake-card ${prog.intake.status}`}>
