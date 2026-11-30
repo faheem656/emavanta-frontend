@@ -2,31 +2,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { health, REQUIRED_API_SCHEMA as REQUIRED } from '../lib/api';
 import Icon from './Icon';
+import { createQuietRefresh } from '../lib/quiet-refresh.mjs';
 
-/**
- * Shows a real, honest connection state. While the API is down it explains exactly
- * how to fix it, retries every 4s, and reloads data automatically once it returns.
- */
+/** Low-frequency diagnostics only; never reload the dashboard automatically. */
 export default function ConnectionStatus({ compact = false }) {
   const [state, setState] = useState({ ok: true, checked: false, status: 0, attempt: 0 });
-  const timer = useRef(null);
-  const wasDown = useRef(false);
-
-  const check = async () => {
-    const r = await health();
-    setState(s => ({ ok: r.ok, outdated: !!r.outdated, databaseUnavailable: !!r.databaseUnavailable, schema: r.schema, checked: true, status: r.status || 0, attempt: s.attempt + (r.ok ? 0 : 1) }));
-    if (r.ok && wasDown.current) {
-      wasDown.current = false;
-      setTimeout(() => window.location.reload(), 400);
-    }
-    if (!r.ok) wasDown.current = true;
-  };
+  const checker = useRef(null);
+  const check = () => checker.current?.refresh();
 
   useEffect(() => {
-    check();
-    timer.current = setInterval(() => { if (!state.ok) check(); }, 4000);
-    return () => clearInterval(timer.current);
-  }, [state.ok]);
+    const controller = createQuietRefresh({
+      task: health,
+      onResult: r => setState(s => ({ ok: r.ok, outdated: !!r.outdated, databaseUnavailable: !!r.databaseUnavailable,
+        schema: r.schema, checked: true, status: r.status || 0, attempt: s.attempt + (r.ok ? 0 : 1) })),
+      isVisible: () => document.visibilityState !== 'hidden', isOnline: () => navigator.onLine !== false
+    });
+    checker.current = controller; void controller.refresh();
+    return () => { controller.stop(); checker.current=null; };
+  }, []);
 
   useEffect(() => {
     const off = () => setState(s => ({ ...s, ok: false, attempt: s.attempt + 1 }));
@@ -57,7 +50,7 @@ export default function ConnectionStatus({ compact = false }) {
     <div className="conn-body">
       <b>{state.databaseUnavailable ? 'Database connection temporarily unavailable' : 'The service is temporarily unavailable'}</b>
       <span>{state.databaseUnavailable ? 'The API is running, but its database connection is unavailable.' : 'The service could not be reached, so data can’t load.'}
-        {state.status ? ` (proxy replied ${state.status})` : ''} Retrying automatically{state.attempt ? ` · attempt ${state.attempt}` : ''}.</span>
+        {state.status ? ` (proxy replied ${state.status})` : ''} Automatic re-check every 10 minutes{state.attempt ? ` · attempt ${state.attempt}` : ''}.</span>
       <div className="conn-steps">
         <span>Try again. If the problem continues, contact support.</span>
       </div>

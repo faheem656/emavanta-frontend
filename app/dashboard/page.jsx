@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { get } from '../../lib/api';
+import { dashboardRead } from '../../lib/dashboard-reads';
+import { createQuietRefresh } from '../../lib/quiet-refresh.mjs';
 import { AreaChart, Donut, Bars, Ring } from '../../components/Charts';
 import Icon from '../../components/Icon';
 import PageHead from '../../components/PageHead';
@@ -18,38 +19,41 @@ export default function Overview(){
  const [alerts,setAlerts] = useState(null);
  const [activity,setActivity] = useState([]);
  const [vStats,setVStats] = useState(null);
- const [tick,setTick] = useState(0);
+ const refresher = useRef(null);
+ const [refreshing,setRefreshing] = useState(false), [lastUpdated,setLastUpdated] = useState(null), [refreshError,setRefreshError] = useState('');
  const [loading,setLoading] = useState(true);
 
  useEffect(() => {
   let alive = true;
-  const load = async () => {
-   const results = await Promise.allSettled([
-    get('/analytics/overview'), get('/analytics/tracking?limit=60'), get('/campaigns'),
-    get('/sequences'), get('/billing/alerts'), get('/activity'), get('/contacts/verification-stats')
-   ]);
-   if (!alive) return;
-   const [overview, trackingData, campaignData, sequenceData, alertData, activityData, verifData] = results;
-   if (overview.status === 'fulfilled' && overview.value && !Array.isArray(overview.value)) setS(overview.value);
-   if (trackingData.status === 'fulfilled' && trackingData.value && !Array.isArray(trackingData.value)) setTracking(trackingData.value);
-   if (campaignData.status === 'fulfilled') setCampaigns(arr(campaignData.value));
-   if (sequenceData.status === 'fulfilled') setAutomations(arr(sequenceData.value));
-   if (alertData.status === 'fulfilled' && alertData.value && !Array.isArray(alertData.value)) setAlerts(alertData.value);
-   if (activityData.status === 'fulfilled') setActivity(arr(activityData.value));
-   if (verifData.status === 'fulfilled' && verifData.value && !Array.isArray(verifData.value)) setVStats(verifData.value);
-   setTick(t => t + 1);
-   setLoading(false);
-  };
-  void load();
-  const timer = setInterval(() => { void load(); }, 20000);
-  return () => { alive = false; clearInterval(timer); };
+  const setters = [setS, setTracking, v=>setCampaigns(arr(v)), v=>setAutomations(arr(v)), setAlerts, v=>setActivity(arr(v)), setVStats];
+  const paths = ['/analytics/overview', '/analytics/tracking?days=14&includeEvents=0&includeCampaigns=0', '/campaigns',
+   '/sequences', '/billing/alerts', '/activity', '/contacts/verification-stats'];
+  const controller = createQuietRefresh({
+   task: async () => {
+    if (alive) setRefreshing(true);
+    const results = await Promise.allSettled(paths.map((path,i)=>dashboardRead(path).then(value=>{
+     if (alive) { setters[i](value); if(i<=2)setLoading(false); }
+     return value;
+    })));
+    if (alive) { setLoading(false); setRefreshing(false); }
+    if (results.every(r=>r.status==='rejected')) throw new Error('Dashboard could not be refreshed. Last available data is kept.');
+    return results;
+   },
+   onResult: results => { setLastUpdated(new Date());setRefreshError(results.some(r=>r.status==='rejected')?'Some sections could not refresh; last available data is kept.':''); },
+   onError: e => { setRefreshing(false);setLoading(false);setRefreshError(e.message); },
+   isVisible: () => document.visibilityState !== 'hidden', isOnline: () => navigator.onLine !== false
+  });
+  refresher.current = controller;
+  void controller.refresh();
+  return () => { alive = false; controller.stop(); if(refresher.current===controller)refresher.current=null; };
  }, []);
 
  const stats = s?.stats || {};
  const opens = tracking?.summary?.opened || stats.opened || 0;
  const clicks = tracking?.summary?.clicked || stats.clicked || 0;
- const delivered = stats.delivered || tracking?.summary?.delivered || 0;
- const sent = stats.sent || 0;
+ const sent = Number(stats.sent ?? tracking?.summary?.sent ?? 0);
+ const bounced = Number(stats.bounced ?? tracking?.summary?.bounced ?? 0);
+ const delivered = Math.max(0, sent - bounced);
 
  const timeline = tracking?.timeline || {};
  const days = Object.keys(timeline).sort().slice(-12);
@@ -64,10 +68,10 @@ export default function Overview(){
    { name:'Opens', color:'#8fc7f5', values:[0,0,0,0,0,0,0] }];
 
  const kpis = [
-  { label:'Total campaigns', value:campaigns.length, icon:'send', delta:'live', hint:`${campaigns.filter(c=>c.status==='running'||c.status==='launching').length} sending now` },
-  { label:'Active contacts', value:(s?.contacts ?? 0), icon:'contacts', delta:'synced', hint:'deduped across lists' },
-  { label:'Avg. open rate', value:`${pct(opens, delivered || sent)}%`, icon:'chart', delta:`${opens} opens`, hint:'directional (Apple MPP)' },
-  { label:'Delivered', value:sent > 0 && !delivered ? 'Not confirmed' : delivered, icon:'check', delta:sent > 0 && !delivered ? 'Awaiting delivery receipts' : `${pct(delivered, sent)}% confirmed`, hint:'Confirmed receipts only; SMTP acceptance is not delivery' }
+  { label:'Total campaigns', value:s?.campaigns ?? (campaigns.length || (refreshing?'—':0)), icon:'send', delta:'live', hint:`${campaigns.filter(c=>c.status==='running'||c.status==='launching').length} sending now` },
+  { label:'Active contacts', value:(s?.contacts ?? (refreshing?'—':0)), icon:'contacts', delta:'synced', hint:'deduped across lists' },
+  { label:'Avg. open rate', value:!s&&!tracking&&refreshing?'—':`${pct(opens, delivered || sent)}%`, icon:'chart', delta:`${opens} opens`, hint:'directional (Apple MPP)' },
+  { label:'Delivered', value:!s&&!tracking&&refreshing?'—':delivered, icon:'check', delta:'Estimated', hint:`Sent − Bounced · ${sent.toLocaleString()} − ${bounced.toLocaleString()}` }
  ];
 
  const typeMix = [
@@ -84,9 +88,11 @@ export default function Overview(){
 
  return <>
   <PageHead title="Dashboard" subtitle="Your sending, your accounts — one operating picture"
-   actions={<><Link className="btn secondary sm" href="/dashboard/campaigns/new"><Icon name="plus" size={15}/> New campaign</Link>
+   actions={<><button className="btn secondary sm" disabled={refreshing} onClick={()=>refresher.current?.refresh()}>{refreshing?'Refreshing…':'Refresh dashboard'}</button><Link className="btn secondary sm" href="/dashboard/campaigns/new"><Icon name="plus" size={15}/> New campaign</Link>
     <Link className="btn sm" href="/dashboard/automation/new"><Icon name="bolt" size={15}/> Create automation</Link></>}/>
 
+  <div className="mini-row" style={{fontSize:12,color:'#64748b',marginBottom:12}}><span>Auto-refresh every 10 minutes · hidden/offline tabs skip requests. Delivered is an estimate, not a confirmed receipt.</span><span>{lastUpdated?`Updated: ${lastUpdated.toLocaleTimeString()}`:''}</span></div>
+  {refreshError && <div className="notice warn" role="status">{refreshError} Use Refresh dashboard to retry.</div>}
   <div className="kpi-grid">
    {kpis.map(k => <div className="card kpi-card" key={k.label}>
     <div className="mini-row"><div className="kpi-icon"><Icon name={k.icon}/></div>
@@ -203,7 +209,7 @@ export default function Overview(){
       <p className="muted" style={{fontSize:12,margin:'4px 0 0'}}>{alerts?.message||'Quota healthy — pacing keeps you in the safe zone.'}</p></div></div>
     <div className="divider"/>
     <div className="mini-row"><span className="muted" style={{fontSize:12}}>Refreshed</span>
-     <span className="badge">{tick>1?'live · 20s':'just now'}</span></div>
+     <span className="badge">{lastUpdated?'10-minute refresh':'Loading'}</span></div>
     <div className="activity-mini">
      {activity.slice(0,4).map((a,i)=><div className="activity-row" key={i}>
       <span className="activity-dot"/><span style={{fontSize:12}}>{a.action}</span>

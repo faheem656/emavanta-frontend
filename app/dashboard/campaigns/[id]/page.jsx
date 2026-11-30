@@ -11,6 +11,7 @@ import { Bars } from '../../../../components/Charts';
 import { useToast } from '../../../../components/ToastProvider';
 import { notify } from '../../../../lib/notify';
 import { timezoneGroups, timezoneLabel } from '../../../../lib/timezones.mjs';
+import { startCampaignPolling } from '../../../../lib/campaign-polling.mjs';
 
 const empty = { campaign: null, summary: {}, percentages: {}, timeline: {}, events: [], eventsTotal: 0, byAccount: {}, recipients: 0, paceActual: null };
 const tone = t => ['bounced','complained'].includes(t) ? 'danger' : ['opened','clicked','replied','delivered'].includes(t) ? 'ok' : t === 'queued' ? 'warn' : '';
@@ -32,6 +33,25 @@ export default function CampaignDetail(){
  const toast = useToast();
  const [data,setData] = useState(empty);
  const [busy,setBusy] = useState(false);
+ const refreshRequest = useRef(null), campaignStatus = useRef('');
+ const [lastUpdated,setLastUpdated] = useState(null), [refreshError,setRefreshError] = useState('');
+ const fetchSnapshot = () => {
+  if (refreshRequest.current?.id === id) return refreshRequest.current.promise;
+  const request = {id};
+  request.promise = Promise.allSettled([
+   getStrict(`/campaigns/${encodeURIComponent(id)}/tracking?includeEvents=0`),
+   getStrict(`/campaigns/${encodeURIComponent(id)}/progress`)
+  ]).then(results=>{
+   const failed=results.find(r=>r.status==='rejected');
+   if(failed)throw failed.reason;
+   return results.map(r=>r.value);
+  }).finally(()=>{if(refreshRequest.current===request)refreshRequest.current=null;});
+  refreshRequest.current=request;
+  return request.promise;
+ };
+ const applySnapshot = ([tracking,progress]) => {
+  setData(tracking);setProg(progress);setLastUpdated(new Date());setRefreshError('');
+ };
  const [testOpen,setTestOpen] = useState(false);
  const [testEmail,setTestEmail] = useState('');
  const [testResult,setTestResult] = useState(null);
@@ -66,7 +86,8 @@ export default function CampaignDetail(){
  const load = async () => {
   if (!id) return;
   setBusy(true);
-  try { const r = await get(`/campaigns/${encodeURIComponent(id)}/tracking?includeEvents=0`); if (r && !Array.isArray(r)) setData(r); }
+  try { applySnapshot(await fetchSnapshot()); }
+  catch(e) { setRefreshError(e.message || 'Could not refresh campaign.'); }
   finally { setBusy(false); setLoaded(true); }
  };
  useEffect(() => { load(); }, [id]);
@@ -85,33 +106,19 @@ export default function CampaignDetail(){
  const c = data.campaign || {};
  const s = data.summary || {}, p = data.percentages || {};
  const days = Object.entries(data.timeline || {}).slice(-7).map(([day,v]) => ({ label:day.slice(5), value:v.sent||0, color:'#2563eb' }));
- // Live counters: progress every 5s; the funnel/summary quietly every 3rd tick
- // (~15s, no spinner) so the Queued/sent cards move in real time too. When the
- // backend is slow or unreachable the poll backs off (→30s →60s) instead of
- // hammering it and flooding the console with timeout errors.
- const [pollDelay, setPollDelay] = useState(5000);
+ // Quiet refresh: active every 2 minutes, inactive every 5 minutes.
+ // Hidden/offline pages skip network requests; failures back off to 15 minutes.
+ campaignStatus.current = c.status;
  useEffect(() => {
-  if (!id) return;
-  let alive = true;
-  let ticks = 0;
-  const tick = async () => {
-   ticks += 1;
-   try {
-    const r = await getStrict(`/campaigns/${encodeURIComponent(id)}/progress`);
-    if (alive) setProg(r);
-    if (alive && ticks % 3 === 0) {
-     try {
-      const tr = await get(`/campaigns/${encodeURIComponent(id)}/tracking?includeEvents=0`);
-      if (alive && tr && !Array.isArray(tr)) setData(tr);
-     } catch { /* keep the last snapshot */ }
-    }
-    if (alive) setPollDelay(d => (d === 5000 ? d : 5000));
-   } catch { if (alive) setPollDelay(d => Math.min(60000, d * 2)); }
-  };
-  tick();
-  const t = setInterval(tick, pollDelay);
-  return () => { alive = false; clearInterval(t); };
- }, [id, pollDelay]);
+  if (!id || !loaded) return;
+  return startCampaignPolling({
+   task: fetchSnapshot, onResult: applySnapshot,
+   onError: e => setRefreshError(e.message || 'Auto-refresh failed; retrying less often.'),
+   getStatus: () => campaignStatus.current,
+   isVisible: () => document.visibilityState !== 'hidden',
+   isOnline: () => navigator.onLine !== false
+  });
+ }, [id, loaded]);
  const launch = async () => { if (!id) { toast('Campaign not found — reload the page','warn'); return; } try { const r = await post(`/campaigns/${encodeURIComponent(id)}/launch`,{confirm:true}); toast(r.message || `${r.queued||0} recipients queued`); load(); }
   catch(e){ notify(toast, e); } };
  const cancelSchedule = async () => { try { const r = await del(`/campaigns/${encodeURIComponent(id)}/schedule`); toast(r.message || 'Schedule cancelled'); load(); }
@@ -150,7 +157,7 @@ export default function CampaignDetail(){
   ['Delivered',s.delivered||0,`${pct(p.delivery)} estimated · sent minus bounced`,'#0f9d6e'],
   ['Opened',s.opened||0,`${pct(p.open)} of ${data.engagementBasis || 'sent'}`,'#b58a3a'],
   ['Clicked',s.clicked||0,`${pct(p.click)} of ${data.engagementBasis || 'sent'}`,'#1d9d9d'],
-  ['Bounced',s.bounced||0,`${pct(p.bounce)} bounce rate`,'#d64550'],
+  ['Bounced',s.bounced||0,`${pct(p.bounce)} bounce rate${s.softBounced?` · ${s.softBounced} soft`:''}`,'#d64550'],
   ['Complained',s.complained||0,`${pct(p.complaint)} complaint rate`,'#d64550'],
   ['Unsubscribed',s.unsubscribed||0,`${pct(p.unsubscribe)} opt-out rate`,'#b7791f']
  ];
@@ -161,6 +168,7 @@ export default function CampaignDetail(){
  return <>
   <PageHead title={c.name || 'Campaign details'} subtitle={`${c.stream || 'campaign'} · ${c.status || 'loading'} · ${data.recipients||0} recipients`}
    actions={<div className="row"><Link className="btn secondary sm" href="/dashboard/campaigns"><Icon name="chevron" size={14}/> Back</Link>
+    <button className="btn ghost sm" disabled={busy} onClick={load}>Refresh stats</button>
     <button className="btn ghost sm" disabled={busy} onClick={syncBounces}>Sync delivery reports</button>
     <button className="btn ghost sm" onClick={runPreflight}><Icon name="check" size={14}/> Preflight</button>
     <button className="btn secondary sm" onClick={()=>{setTestOpen(true);setTestResult(null);setTestEmail('');}}><Icon name="mail" size={14}/> Send test</button>
@@ -169,6 +177,11 @@ export default function CampaignDetail(){
       : c.status === 'queued' ? <button className="btn ghost sm" onClick={pause}>Pause</button> : null}
    </div>}/>
 
+  <div className="mini-row" style={{marginTop:12,fontSize:12,color:'#64748b'}}>
+   <span>Auto-refresh: {refreshError?'backed off, up to 15 minutes':['queued','running','launching','scheduled'].includes(c.status)?'every 2 minutes':'every 5 minutes'} · paused while this tab is hidden or offline.</span>
+   <span>{lastUpdated?`Updated: ${lastUpdated.toLocaleTimeString()}`:''}</span>
+  </div>
+  {refreshError && <div className="notice warn" role="status">{refreshError} Last available data is kept. Use Refresh stats to retry.</div>}
   <div className="notice" style={{marginTop:12}}>
    Delivered is estimated as Sent − Bounced. It updates when delivery failures arrive; it is not an inbox-placement or confirmed-receipt count.
   </div>
@@ -178,6 +191,14 @@ export default function CampaignDetail(){
     <span>{a.email}</span><span>{a.hasError ? 'Connection error — check mailbox settings' : a.status !== 'verified' ? 'Not configured — set up IMAP tracking' : a.lastPolledAt ? `Last scanned: ${new Date(a.lastPolledAt).toLocaleString()}` : 'Waiting for first scan'}</span>
    </div>)}
   </div>}
+
+  {(s.deferred>0 || (data.problems||[]).length>0) && <details className="card delivery-issues" style={{marginTop:12}}>
+   <summary><b>Delivery failures & delays</b> · {s.bounced||0} bounced ({s.softBounced||0} soft) · {s.deferred||0} delay reports</summary>
+   <p className="muted">Final mailbox-full failures count as soft bounces, without marking the address invalid. Delayed reports mean delivery is still pending. Latest 20 issues below—not the full event stream.</p>
+   <div style={{overflowX:'auto'}}><table><thead><tr><th>Recipient</th><th>Result</th><th>Reason</th></tr></thead><tbody>
+    {(data.problems||[]).slice(0,20).map((event,i)=><tr key={event._id||i}><td>{event.email||'—'}</td><td>{event.type==='bounced'?(event.bounceType==='soft'?'Soft bounce':'Bounce'):event.type==='deferred'?'Delayed':event.type}</td><td style={{whiteSpace:'normal',minWidth:220,maxWidth:580}}>{event.reason||'No diagnostic text was stored for this older report.'}</td></tr>)}
+   </tbody></table></div>
+  </details>}
 
   {c.status === 'scheduled' && c.startAt && <div className="notice" style={{marginTop:12}}>
    <b>Scheduled</b> — this campaign starts automatically <b>{new Date(c.startAt).toLocaleString()}</b>. Nothing sends before that.

@@ -141,3 +141,7 @@
 /* R47 — keep the grouped timezone picker inside the responsive pace grid. */
 .pace-fields label {min-width:0;}
 .pace-fields select {width:100%;min-width:0;text-overflow:ellipsis;}
+/* R48 — concise failure-only diagnostics, not a full activity feed. */
+.delivery-issues summary {cursor:pointer;padding:4px 0;font-size:13px;}
+.delivery-issues > p {font-size:12px;line-height:1.6;margin:12px 0;}
+.delivery-issues summary:focus-visible {outline:3px solid #93b7ff;outline-offset:4px;}

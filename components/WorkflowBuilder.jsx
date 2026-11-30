@@ -77,7 +77,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
 
   useEffect(()=>{
     if(isNew)return;
-    const timer=setInterval(()=>get(`/sequences/${id}/enrollments`).then(r=>setEnrollments(Array.isArray(r)?r:[])).catch(()=>{}),15000);
+    const timer=setInterval(()=>{if(document.visibilityState==='hidden'||navigator.onLine===false)return;get(`/sequences/${id}/enrollments`).then(r=>setEnrollments(Array.isArray(r)?r:[])).catch(()=>{});},10*60*1000);
     return ()=>clearInterval(timer);
   },[id,isNew]);
 

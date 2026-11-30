@@ -19,13 +19,14 @@ export default function Ops(){
  const [recon,setRecon] = useState([]);
  const [live,setLive] = useState(null);
  const [pulse,setPulse] = useState(false);
- const [auto,setAuto] = useState(true);
+ const [auto,setAuto] = useState(false);
  const [busy,setBusy] = useState('');
  const [loaded,setLoaded] = useState(false);
  const timer = useRef(null);
 
  const load = () => {
-  Promise.allSettled([
+  setPulse(true); setTimeout(() => setPulse(false), 700);
+  return Promise.allSettled([
    get('/observability/slo').then(r => setSlo(r && !Array.isArray(r) ? r : null)),
    get('/observability/metrics').then(r => setMetrics(r && !Array.isArray(r) ? r : {})),
    get('/outbox/events?limit=25').then(r => setOutbox(arr(r))),
@@ -33,11 +34,10 @@ export default function Ops(){
    get('/reconciliation/status').then(r => setRecon(arr(r))),
    get('/analytics/overview').then(r => { if(r && !Array.isArray(r)) setLive(r); })
   ]).then(() => setLoaded(true));
-  setPulse(true); setTimeout(() => setPulse(false), 700);
  };
  useEffect(() => {
   load();
-  timer.current = setInterval(() => { if (auto) load(); }, 8000);
+  timer.current = setInterval(() => { if (auto && document.visibilityState!=='hidden' && navigator.onLine!==false) load(); }, 10*60*1000);
   return () => clearInterval(timer.current);
  }, [auto]);
 
@@ -50,7 +50,7 @@ export default function Ops(){
   <PageHead title="Operations" subtitle="Live queue health, SLOs, outbox and reconciliation"
    actions={<><button className="btn ghost sm" onClick={load}><Icon name="refresh" size={14}/> Refresh</button>
     <label className="live-toggle"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>
-     <span className={`live-dot ${auto?'on':''} ${pulse?'pulse':''}`}/> Live {auto?'· 8s':'· paused'}</label>
+     <span className={`live-dot ${auto?'on':''} ${pulse?'pulse':''}`}/> Auto-refresh {auto?'· 10 minutes':'· off'}</label>
     <button className="btn sm" onClick={async()=>{ setBusy('recon'); try{await post('/reconciliation/run',{});toast('Reconciliation queued');load();}catch(e){notify(toast,e);} finally{setBusy('');} }}>
      {busy==='recon'?'Running…':'Reconcile events'}</button></>}/>
 

@@ -37,7 +37,7 @@ export default function Admin() {
   } catch(e) { setError(e.message); }
   finally { setLoading(false); }
  }
- useEffect(()=>{void load(userPage); const timer=setInterval(()=>void load(userPage),30000); return ()=>clearInterval(timer);},[userPage]);
+ useEffect(()=>{void load(userPage); const timer=setInterval(()=>{if(document.visibilityState!=='hidden'&&navigator.onLine!==false)void load(userPage);},10*60*1000); return ()=>clearInterval(timer);},[userPage]);
  function setUserStatus(u,status){
   openDialog({
    title: status==='active'?`Restore ${u.email}`:status==='deleted'?`Soft-delete ${u.email}`:`Suspend ${u.email}`,

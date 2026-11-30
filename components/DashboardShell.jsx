@@ -95,11 +95,14 @@ function Inner({ children }) {
   const isOpen = key => open[key] !== false;
 
   useEffect(() => {
-    if (query.length > 1) get(`/search?q=${encodeURIComponent(query)}`).then(r => setResults(Array.isArray(r) ? r : r.items || []));
-    else setResults(null);
-    setMobileOpen(false);
-    setMenu(false);
-  }, [query, path]);
+    let alive = true;
+    const timer = setTimeout(() => {
+      if (query.trim().length > 1) get(`/search?q=${encodeURIComponent(query.trim())}`).then(r => { if(alive)setResults(Array.isArray(r) ? r : r.items || []); });
+      else setResults(null);
+    }, 350);
+    setMobileOpen(false); setMenu(false);
+    return () => { alive=false; clearTimeout(timer); };
+  }, [query]);
 
   useEffect(() => {
     if (!mobileOpen) return undefined;

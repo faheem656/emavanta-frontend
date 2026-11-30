@@ -7,9 +7,9 @@ import SessionLoading from './SessionLoading';
 // The server remains the security boundary. Never show dashboard children until
 // /auth/me has checked the bearer token, revocation and active membership.
 export default function SessionGate({ children, mode }) {
- const router=useRouter(), [state,setState]=useState('checking'), [offlineReason,setOfflineReason]=useState(''), epoch=useRef(0), transientRetries=useRef(0);
+ const router=useRouter(), [state,setState]=useState('checking'), [offlineReason,setOfflineReason]=useState(''), epoch=useRef(0), transientRetries=useRef(0), lastCheck=useRef(0);
  const check=useCallback(async()=>{
-  const current=++epoch.current;
+  const current=++epoch.current; lastCheck.current=Date.now();
   let token='';try{token=localStorage.getItem('emavanta_token')||'';}catch{}
   if(!token){if(mode==='dashboard'){setState('checking');router.replace('/signin');}else setState('ready');return;}
   try {
@@ -43,11 +43,10 @@ export default function SessionGate({ children, mode }) {
   const changed=e=>{if(!e.key||e.key==='emavanta_token')void check();};
   const focus=()=>{
    if(document.visibilityState!=='visible')return;
-   // Tab switches used to fire /auth/me on every focus (plus retries) — throttle
-   // so rapid tab-switching never stacks session requests.
+   // Focus is a convenience recheck, not the security boundary: every API
+   // request still authenticates, and 401/storage events recheck immediately.
    const now=Date.now();
-   if(now-(focus.last||0)<8000)return;
-   focus.last=now;
+   if(now-lastCheck.current<10*60*1000)return;
    void check();
   };
   const invalid=()=>void check();
