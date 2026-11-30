@@ -117,3 +117,27 @@
 @media(max-width:1150px){.automation-list-head,.automation-list-row{grid-template-columns:minmax(180px,1fr) minmax(210px,1fr) minmax(100px,.45fr)}.automation-list-head>span:nth-child(4){display:none}.automation-list-actions{grid-column:1/-1;justify-content:flex-start;padding-left:42px}}
 @media(max-width:760px){.automation-toolbar{align-items:stretch;flex-direction:column}.automation-search{width:100%}.automation-list-head{display:none}.automation-list-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:10px;padding:12px}.automation-list-main{grid-column:1/-1}.automation-list-cell{display:flex;flex-direction:column;gap:5px}.workflow-cell-label{display:block;color:#8795a8;font-size:8px;font-weight:850;letter-spacing:.1em;text-transform:uppercase}.automation-list-steps{flex-wrap:wrap;overflow:visible}.automation-list-status{align-items:flex-start}.automation-list-actions{grid-column:1/-1;padding-left:0}.automation-list-actions .btn{flex:1}.automation-list-actions .icon-btn{flex:0 0 34px}}
 @media(max-width:500px){.template-card-art{height:145px}.template-card-art>.tpl-mini-preview{padding:16px 15px 10px}.automation-list-row{grid-template-columns:minmax(0,1fr)}.automation-list-main,.automation-list-actions{grid-column:auto}.automation-list-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.automation-list-actions .btn{justify-content:center}.au-plan-summary{align-items:flex-start}.au-plan-summary>a{margin-top:10px}}
+
+/* R46 — focused campaign settings and list-scoped contact facets. */
+.pace-disclosure { margin-top:16px;border:1px solid #dce5f0;border-radius:12px;background:#f8faff; }
+.pace-disclosure summary { cursor:pointer;padding:15px;font-weight:700; }
+.pace-disclosure summary span {font-size:12px;font-weight:400;color:#64748b;margin-left:10px;}
+.pace-disclosure form {padding:0 16px 16px;}
+.pace-fields {border:0;margin:0;padding:4px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;}
+.pace-fields label {display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600;}
+.pace-fields small {font-size:11px;font-weight:400;color:#64748b;}
+.pace-days {grid-column:1/-1;display:grid;gap:9px;font-size:12px;font-weight:600;}
+.contact-filters {padding:18px;border-top:1px solid #e3eaf3;border-bottom:1px solid #e3eaf3;background:#f8faff;}
+.contact-filters h2 {margin:0;font-size:19px;}.contact-filters p {margin:5px 0 10px;font-size:12px;}
+.contact-status-facets {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 14px;}
+.contact-status-facets .chip {min-height:36px;display:inline-flex;align-items:center;gap:10px;}
+.contact-status-facets .chip b {border-radius:5px;background:#ffffff77;padding:2px 6px;}
+.contact-status-select {margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12px;}
+.contact-status-select select {min-width:180px;}.contact-filters .mini-row {flex-wrap:wrap;gap:8px;}
+.contacts-layout .lists-panel {border-radius:14px;}.contacts-layout .list-link {text-align:left;}
+.pace-disclosure summary:focus-visible,.contact-status-facets button:focus-visible {outline:3px solid #93b7ff;outline-offset:2px;}
+@media(max-width:800px){.pace-fields{grid-template-columns:repeat(2,minmax(0,1fr));}.contact-status-select{margin-left:0;flex-wrap:wrap;}}
+@media(max-width:520px){.pace-fields{grid-template-columns:1fr;}.pace-disclosure summary span{display:block;margin:6px 0 0;}.contact-status-select,.contact-status-select select{width:100%;}}
+/* R47 — keep the grouped timezone picker inside the responsive pace grid. */
+.pace-fields label {min-width:0;}
+.pace-fields select {width:100%;min-width:0;text-overflow:ellipsis;}

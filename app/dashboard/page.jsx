@@ -67,7 +67,7 @@ export default function Overview(){
   { label:'Total campaigns', value:campaigns.length, icon:'send', delta:'live', hint:`${campaigns.filter(c=>c.status==='running'||c.status==='launching').length} sending now` },
   { label:'Active contacts', value:(s?.contacts ?? 0), icon:'contacts', delta:'synced', hint:'deduped across lists' },
   { label:'Avg. open rate', value:`${pct(opens, delivered || sent)}%`, icon:'chart', delta:`${opens} opens`, hint:'directional (Apple MPP)' },
-  { label:'Delivered', value:delivered, icon:'check', delta:`${pct(delivered, sent)}%${tracking?.deliveryEstimated?' est.':''}`, hint:`of ${sent} sent${tracking?.deliveryEstimated?' · est. (SMTP reports no receipts)':''}` }
+  { label:'Delivered', value:sent > 0 && !delivered ? 'Not confirmed' : delivered, icon:'check', delta:sent > 0 && !delivered ? 'Awaiting delivery receipts' : `${pct(delivered, sent)}% confirmed`, hint:'Confirmed receipts only; SMTP acceptance is not delivery' }
  ];
 
  const typeMix = [

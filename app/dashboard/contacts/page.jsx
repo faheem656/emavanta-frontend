@@ -13,16 +13,9 @@ import { notify } from '../../../lib/notify';
 
 const arr = v => Array.isArray(v) ? v : (v?.items || []);
 
-// Bounce history beats any older "valid" verdict — a bounced contact is
-// INVALID for sending, so the badge must never claim otherwise (stale rows
-// self-heal on the next verification run).
-const effVerification = c => {
- const v = c.verification;
- if (!v?.status) return null;
- if ((c.status === 'bounced' || c.status === 'complained') && v.status !== 'INVALID')
-  return { ...v, status:'INVALID', reason:'bounced' };
- return v;
-};
+// Display the saved API verdict unchanged. Delivery status and suppression
+// remain separate and still control whether sending is permitted.
+const effVerification = c => c.verification?.status ? c.verification : null;
 
 export default function Contacts(){
  const toast = useToast();
@@ -62,7 +55,11 @@ export default function Contacts(){
  const [detailBusy,setDetailBusy]=useState(false);
  const [exporting,setExporting]=useState(false);
 
- const loadStats = () => get('/contacts/verification-stats').then(r=>setVStats(r)).catch(()=>{});
+ const loadStats = () => {
+  const epoch=loadEpoch.current;
+  const query=new URLSearchParams({...(listFilter?{listId:listFilter}:{}),...(search?{search}:{})});
+  return get(`/contacts/verification-stats?${query}`).then(r=>{if(epoch===loadEpoch.current)setVStats(r);}).catch(()=>{});
+ };
 
  const load = async () => {
   const epoch=++loadEpoch.current;
@@ -75,11 +72,11 @@ export default function Contacts(){
    loadStats();
   } catch(e) { if(epoch===loadEpoch.current)notify(toast, e); } finally { if(epoch===loadEpoch.current)setContactsLoading(false); }
  };
- useEffect(() => { ++loadEpoch.current; setContactsLoading(true); setItems([]); setSelected([]); const timer=setTimeout(load,250); return ()=>clearTimeout(timer); }, [search,listFilter,verifFilter,page]);
+ useEffect(() => { ++loadEpoch.current; setContactsLoading(true); setVStats(null); setItems([]); setSelected([]); const timer=setTimeout(load,250); return ()=>clearTimeout(timer); }, [search,listFilter,verifFilter,page]);
  useEffect(() => { setSelected([]); }, [search,listFilter,verifFilter,page]);
 
  const loadTokens = () => get('/personalization/tokens').then(r => setCustomTokens(arr(r.custom || []))).catch(()=>{});
- useEffect(() => { loadTokens(); loadStats(); if (new URLSearchParams(location.search).get('personalize')) setPersonalizeOpen(true); }, []);
+ useEffect(() => { loadTokens(); if (new URLSearchParams(location.search).get('personalize')) setPersonalizeOpen(true); }, []);
 
  // Verify selected (or a single row) — PENDING + queue; fresh duplicates come
  // back skipped (free), credits are only spent on real work.
@@ -89,7 +86,7 @@ export default function Contacts(){
   try {
    const r = await post('/contacts/verify', { contactIds: ids });
    toast({ title:`${r.queued} address(es) queued for verification`,
-     message:`${r.skippedFresh||0} already fresh (free) · ${r.note||'Results appear within seconds — refresh shortly.'}` });
+     message:`Every checked address uses 1 credit. ${r.note||'Results appear within seconds — refresh shortly.'}` });
    setSelected([]); await load(); loadStats();
   } catch(e){ notify(toast,e); } finally { setVerifyBusy(false); }
  };
@@ -205,8 +202,8 @@ export default function Contacts(){
  };
 
  return <>
-  <PageHead title="Contacts" subtitle="Lists, categories, dedupe and streaming CSV import"
-   actions={<div className="row"><input placeholder="Search contacts…" value={search} onChange={e=>{setPage(0);setSearch(e.target.value);}}/>
+  <PageHead title="Contacts" subtitle="Choose a list, then filter by the exact saved verification result."
+   actions={<div className="row"><input aria-label="Search contacts in the selected list" placeholder="Search selected list…" value={search} onChange={e=>{setPage(0);setSearch(e.target.value);}}/>
     <button className="btn secondary sm" onClick={exportContacts} disabled={exporting} title="Download every field as CSV (uses the current filters)">
       <Icon name="download" size={15}/> {exporting?'Exporting…':'Export CSV'}</button>
     <button className="btn secondary sm" onClick={()=>{setCsvOpen(true);setStep('upload');}}><Icon name="download" size={15}/> Upload CSV</button>
@@ -288,16 +285,16 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
   </FullPageDialog>}
 
   <div className="contacts-layout">
-   <div className="card luxe-card lists-panel">
+   <aside className="card luxe-card lists-panel" aria-label="Contact lists">
     <div className="mini-row"><h2 style={{margin:0}}>Lists</h2><span className="badge">{lists.length}</span></div>
-    <button className={`list-item ${!listFilter?'active':''}`} onClick={()=>{setPage(0);setListFilter('');}}>
+    <button aria-current={!listFilter?'true':undefined} className={`list-item ${!listFilter?'active':''}`} onClick={()=>{setPage(0);setListFilter('');}}>
      <span className="list-dot" style={{background:'#2563eb'}}/> All contacts
     </button>
     {lists.map(l=><div key={l._id} className={`list-item ${listFilter===l._id?'active':''}`}>
      {renameId===l._id
       ? <input autoFocus value={renameValue} onChange={e=>setRenameValue(e.target.value)}
          onBlur={()=>saveRename(l._id)} onKeyDown={e=>{if(e.key==='Enter')saveRename(l._id);}}/>
-      : <button className="list-link" onClick={()=>{setPage(0);setListFilter(l._id);}} onDoubleClick={()=>{setRenameId(l._id);setRenameValue(l.name);}}>
+      : <button className="list-link" aria-current={listFilter===l._id?'true':undefined} onClick={()=>{setPage(0);setListFilter(l._id);}} onDoubleClick={()=>{setRenameId(l._id);setRenameValue(l.name);}}>
         <span className="list-dot" style={{background:l.color||'#b58a3a'}}/> {l.name} <b>{l.count||0}</b></button>}
      <span className="row" style={{gap:2}}>
       <button className="icon-btn sm" title="Rename" onClick={()=>{setRenameId(l._id);setRenameValue(l.name);}}><Icon name="code" size={13}/></button>
@@ -309,7 +306,7 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
     <div className="row"><input style={{flex:1,minWidth:0}} placeholder="e.g. Agency leads" value={newList}
       onChange={e=>setNewList(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')createList();}}/>
      <button className="btn sm" onClick={createList}><Icon name="plus" size={14}/></button></div>
-   </div>
+   </aside>
 
    <div>
     <div className="card luxe-card" style={{padding:16}}>
@@ -331,17 +328,20 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
          {verifyBusy?'Queuing…':'Verify selected'}</button>
        <button className="btn ghost sm" disabled={!selected.length||actionBusy||contactsLoading} onClick={()=>doBulk('delete')}>Delete selected</button>
      </div>
-     {vStats && <div className="row" style={{gap:6,flexWrap:'wrap',padding:'0 14px 10px',alignItems:'center'}}>
-       <button className={`chip ${!verifFilter?'chip-active':''}`} onClick={()=>{setPage(0);setVerifFilter('');}}>All {vStats.total??0}</button>
-       <button className={`chip ${verifFilter==='UNVERIFIED'?'chip-active':''}`} onClick={()=>{setPage(0);setVerifFilter(verifFilter==='UNVERIFIED'?'':'UNVERIFIED');}}>Not checked {vStats.counts?.UNVERIFIED??0}</button>
-       {['PENDING','VALID','INVALID','CATCH_ALL','RISKY','UNKNOWN','ERROR'].map(s=>
-         (vStats.counts?.[s]>0 || verifFilter===s) &&
-         <button key={s} className={`chip ${verifFilter===s?'chip-active':''}`}
-           onClick={()=>{setPage(0);setVerifFilter(verifFilter===s?'':s);}}>{s==='CATCH_ALL'?'Catch-all':s[0]+s.slice(1).toLowerCase()} {vStats.counts?.[s]??0}</button>)}
-       <span className="muted" style={{marginLeft:'auto',fontSize:11}}>
-         {vStats.credits ? `verification credits: ${vStats.credits.remaining<0?'unlimited':vStats.credits.remaining} left` : ''}
-       </span>
-     </div>}
+     <section className="contact-filters" aria-label="Verification filters for selected list" aria-busy={contactsLoading}>
+      <div className="mini-row"><div><h2>{listFilter?listName(listFilter):'All contacts'}</h2><p className="muted">Verification results in this list{search?' · matching your search':''}. Sending suppression remains separate.</p></div>
+       <span className="badge">{contactsLoading?'Loading…':`${total.toLocaleString()} matching contacts`}</span></div>
+      <div className="contact-status-facets">
+       {[['','All results'],['VALID','Valid'],['INVALID','Invalid'],['UNVERIFIED','Not checked']].map(([status,label])=><button key={status} type="button" aria-pressed={verifFilter===status} className={`chip ${verifFilter===status?'chip-active':''}`} onClick={()=>{setPage(0);setVerifFilter(status);}}>{label} <b>{vStats?(status?vStats.counts?.[status]??0:vStats.total??0):'…'}</b></button>)}
+       <label className="contact-status-select">More results<select aria-label="All verification statuses within selected list" value={verifFilter} onChange={e=>{setPage(0);setVerifFilter(e.target.value);}}>
+        <option value="">All results{vStats?` (${vStats.total??0})`:''}</option>
+        {['VALID','INVALID','UNVERIFIED','PENDING','DISPOSABLE','ROLE_ACCOUNT','FULL_INBOX','CATCH_ALL','RISKY','UNKNOWN','ERROR'].map(status=><option key={status} value={status}>{status.replaceAll('_',' ')}{vStats?` (${vStats.counts?.[status]??0})`:''}</option>)}
+       </select></label>
+      </div>
+      <div className="mini-row"><span className="muted">{verifFilter?`Showing: ${verifFilter.replaceAll('_',' ')}`:'All verification results'}{search?` · Search: “${search}”`:''}</span>
+       {(verifFilter||search)&&<button className="btn ghost sm" onClick={()=>{setPage(0);setVerifFilter('');setSearch('');}}>Clear filters</button>}
+       {vStats?.credits&&<span className="muted">Verification credits: {vStats.credits.remaining<0?'unlimited':vStats.credits.remaining}</span>}</div>
+     </section>
      <table><thead><tr><th><input type="checkbox" disabled={contactsLoading} aria-label="Select all contacts on this page" checked={visible.length>0 && visible.every(c=>selected.includes(c._id))} onChange={e=>setSelected(e.target.checked?visible.map(c=>c._id):[])} /></th><th>Contact</th><th>Company</th><th>Categories</th><th>Status</th><th>Verified</th><th></th></tr></thead><tbody>
       {visible.map(c=><tr key={c._id}>
        <td><input type="checkbox" aria-label={`Select ${c.email}`} checked={selected.includes(c._id)} onChange={()=>toggleSelected(c._id)} /></td>
@@ -360,8 +360,8 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
         const trap = v ? (v.trapRisk || (v.riskFlags||[]).find(f=>String(f).startsWith('trap_risk'))||null) : null;
         const trapLvl = trap==='trap_risk_high'?'high':trap==='trap_risk_medium'?'medium':trap;
         return v
-        ? <><span className={`badge ${{VALID:'ok',INVALID:'danger',CATCH_ALL:'warn',RISKY:'warn',ERROR:'warn',PENDING:'',UNKNOWN:''}[v.status]||''}`}
-            title={v.reason||''}>{v.status==='CATCH_ALL'?'catch-all':v.status.toLowerCase()}</span>
+        ? <><span className={`badge ${{VALID:'ok',INVALID:'danger',DISPOSABLE:'danger',ROLE_ACCOUNT:'warn',FULL_INBOX:'warn',CATCH_ALL:'warn',RISKY:'warn',ERROR:'warn',PENDING:'',UNKNOWN:''}[v.status]||''}`}
+            title={v.reason||''}>{v.status}</span>
           {trapLvl && <span className={`badge ${trapLvl==='high'?'danger':'warn'}`} style={{marginLeft:4}}
             title="TRAP RISK — typo · domain age · MX shape · patterns · bounce history">trap:{trapLvl}</span>}</>
         : <span className="muted" style={{fontSize:11}}>not checked</span>; })()}</td>
@@ -375,7 +375,7 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
       {contactsLoading && !visible.length && [0,1,2,3,4].map(r=><tr key={`sk${r}`} aria-hidden="true">
        {[0,1,2,3,4,5,6].map(cell=><td key={cell}><span className="skeleton-block" style={{display:'block',width:`${46+((r+cell)%3)*16}%`,height:9}}/></td>)}
       </tr>)}
-      {!contactsLoading && !visible.length&&<tr><td colSpan={7}><div className="empty">No contacts here yet.</div></td></tr>}
+      {!contactsLoading && !visible.length&&<tr><td colSpan={7}><div className="empty">{search||verifFilter?'No contacts match these filters in this list. Try another status or clear filters.':'This list has no contacts yet. Add a contact or import a file to get started.'}</div></td></tr>}
      </tbody></table>
      <div className="contacts-page-nav"><span>{total ? `${page*100+1}–${Math.min((page+1)*100,total)} of ${total}` : '0 contacts'}</span><button className="btn ghost sm" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><button className="btn ghost sm" disabled={(page+1)*100>=total} onClick={()=>setPage(p=>p+1)}>Next</button></div>
     </div>
@@ -434,8 +434,8 @@ at every scale.</h3><p>Tokens bring contact details into your templates. CSV imp
        <div className="muted" style={{fontSize:12.5,wordBreak:'break-all'}}>{c.email}</div>
        <div className="row" style={{gap:6,marginTop:6,flexWrap:'wrap'}}>
         <span className={`badge ${c.status==='bounced'?'danger':c.status==='unsubscribed'?'warn':'ok'}`}>{c.status||'subscribed'}</span>
-        {v ? <span className={`badge ${{VALID:'ok',INVALID:'danger',CATCH_ALL:'warn',RISKY:'warn',ERROR:'warn',PENDING:'',UNKNOWN:''}[v.status]||''}`}
-          title={v.reason||''}>{v.status==='CATCH_ALL'?'catch-all':String(v.status).toLowerCase()}</span>
+        {v ? <span className={`badge ${{VALID:'ok',INVALID:'danger',DISPOSABLE:'danger',ROLE_ACCOUNT:'warn',FULL_INBOX:'warn',CATCH_ALL:'warn',RISKY:'warn',ERROR:'warn',PENDING:'',UNKNOWN:''}[v.status]||''}`}
+          title={v.reason||''}>{v.status}</span>
          : <span className="badge">not checked</span>}
         {trap && <span className={`badge ${trap==='high'?'danger':'warn'}`} title="TRAP RISK — typo · domain age · MX shape · patterns · bounce history">
           trap risk: {trap}</span>}
@@ -453,13 +453,10 @@ at every scale.</h3><p>Tokens bring contact details into your templates. CSV imp
       <h4>Verification</h4>
       {v ? <>
        <Row k="Status"><b>{v.status}</b> {v.reason?`· ${String(v.reason).replace(/_/g,' ')}`:''}</Row>
-       {v.engine&&<Row k="Engine">{v.engine==='mailveri'
-         ? <>MailVeri deep check{typeof v.qualityScore==='number'&&<b> · quality {v.qualityScore}/100</b>}</>
-         : 'Emavanta local pipeline'}</Row>}
        <Row k="Confidence">{v.confidence||'—'}
         {typeof v.confidenceScore === 'number' && <>
          <b> · {v.confidenceScore}/100</b>
-         <span className="muted"> — all signals combined (trap · auth · SMTP · history)</span>
+         <span className="muted"> — verification confidence</span>
         </>}</Row>
        {trap && <Row k="TRAP RISK"><b className={trap==='high'?'':''}>{trap}</b>
         <span className="muted"> — typo · domain age · MX shape · patterns · bounce history</span></Row>}

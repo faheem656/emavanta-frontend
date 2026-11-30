@@ -199,6 +199,13 @@ export default function AccountConnector() {
     catch (e) { notify(toast, e); } finally { setTesting(''); }
   };
 
+  const syncTracking = async a => {
+    setTrackTesting(a._id);
+    try { const r = await post(`/accounts/${a._id}/tracking/sync`, {});
+      toast(r.errors?.length ? 'Bounce sync failed — check the tracking connection.' : `${r.bounced} delivery report(s) queued for processing.`); await load();
+    } catch(e) { notify(toast,e); } finally { setTrackTesting(''); }
+  };
+
   const testTracking = async a => {
     setTrackTesting(a._id);
     try { const r = await post(`/accounts/${a._id}/tracking/test`, {}); toast(r?.message || 'Tracking channel verified'); load(); }
@@ -349,6 +356,7 @@ export default function AccountConnector() {
                 {testing === a._id ? 'Sending…' : 'Send test'}</button>
               {a.tracking && <button className="btn secondary sm" onClick={() => testTracking(a)} disabled={trackTesting === a._id}>
                 {trackTesting === a._id ? 'Testing…' : 'Test tracking'}</button>}
+              {a.tracking && ['imap','pop3','mailapi','hostinger'].includes(a.tracking.method) && <button className="btn ghost sm" disabled={trackTesting === a._id} onClick={() => syncTracking(a)}>Sync bounces</button>}
               {(a.tracking?.method==='webhook'||a.tracking?.method==='hostinger') && <button className="btn ghost sm" onClick={()=>setShowWebhook(showWebhook===a._id?'':a._id)}>Webhook URL</button>}
               <button className="btn ghost sm" onClick={() => startEditTracking(a)}>Update tracking</button>
               {a.status === 'reauth_required' && a.authMethod === 'smtp' &&

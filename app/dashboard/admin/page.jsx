@@ -12,7 +12,7 @@ const termEnd = (raw, interval) => { const d=new Date(raw); if (!Number.isFinite
 export default function Admin() {
  const [access,setAccess]=useState(null), [error,setError]=useState(''), [spaces,setSpaces]=useState([]), [users,setUsers]=useState([]), [plans,setPlans]=useState([]), [busy,setBusy]=useState(''), [setup,setSetup]=useState(null), [redisCheck,setRedisCheck]=useState(null), [payments,setPayments]=useState([]), [cardPayments,setCardPayments]=useState([]), [cryptoLocks,setCryptoLocks]=useState([]), [userPage,setUserPage]=useState(0), [pendingCount,setPendingCount]=useState(0),[contactMessages,setContactMessages]=useState([]),[editingPlan,setEditingPlan]=useState(null),[selectedPlan,setSelectedPlan]=useState(''),[planReason,setPlanReason]=useState(''),[planInterval,setPlanInterval]=useState('month'),[planStart,setPlanStart]=useState(''),[planSnapshot,setPlanSnapshot]=useState(null),[editingCredits,setEditingCredits]=useState(''),[creditAction,setCreditAction]=useState('grant'),[creditAmount,setCreditAmount]=useState(''),[creditReason,setCreditReason]=useState('');
  const [loading,setLoading]=useState(true), [activeTab,setActiveTab]=useState('overview');
- const [engine,setEngine]=useState(null), [engineKey,setEngineKey]=useState(''), [testEmail,setTestEmail]=useState(''), [testResult,setTestResult]=useState(null);
+
  // Dialog replaces window.prompt/confirm (blocked in embedded/preview frames)
  // and flash replaces alert() the same way.
  const [dialog,setDialog]=useState(null), [dialogReason,setDialogReason]=useState(''), [flash,setFlash]=useState('');
@@ -32,7 +32,6 @@ export default function Admin() {
   try {
    const a = await getStrict('/admin/access'); setAccess(a);
    if (!a.owner || !a.ready) return;
-   getStrict('/admin/verification-engine').then(setEngine).catch(()=>{});
    const [w,u,p,s,transactions,cards,locks,summary,contacts] = await Promise.all([getStrict('/admin/workspaces'),getStrict(`/admin/users?skip=${page*50}`),getStrict('/billing/plans'),getStrict('/admin/setup-status'),getStrict('/admin/crypto/payments'),getStrict('/admin/stripe/payments'),getStrict('/admin/crypto/locks'),getStrict('/admin/crypto/summary'),getStrict('/admin/contact-messages')]);
    setSpaces(w); setUsers(u); setPlans(p.plans || []); setSetup(s); setPayments(transactions); setCardPayments(cards); setCryptoLocks(locks); setPendingCount(summary.pending||0);setContactMessages(Array.isArray(contacts)?contacts:[]);
   } catch(e) { setError(e.message); }
@@ -155,34 +154,6 @@ export default function Admin() {
   });
  }
 
- // ── Verification engine (MailVeri) ─────────────────────────────────────────
- async function saveEngine(patch){
-  setBusy('engine');setError('');
-  try{
-   const r=await post('/admin/verification-engine',patch);
-   setEngine(r);
-   if(patch.apiKey||patch.clearKey)setEngineKey('');
-   setFlash(patch.apiKey?'MailVeri key saved — engine active.':patch.clearKey?'MailVeri key removed — local pipeline only.':'Engine mode updated.');
-  }catch(e){setError(e.message);}finally{setBusy('');}
- }
- async function runEngineTest(){
-  const email=testEmail.trim().toLowerCase();
-  if(!email.includes('@')||/\s/.test(email)){setError('Enter a valid email address to test.');return;}
-  setBusy('engine-test');setError('');setTestResult(null);
-  try{
-   const r=await post('/admin/verification-engine/test',{email});
-   setTestResult(r);
-   setEngine(prev=>prev?{...prev,balance:r.balance??prev.balance,spentCredits:r.spentCredits??prev.spentCredits}:prev);
-  }catch(e){setError(e.message);}finally{setBusy('');}
- }
- function clearEngineKey(){
-  openDialog({
-   title:'Remove MailVeri key',
-   message:'Remove the MailVeri API key? Verification switches to the free local pipeline immediately. You can paste the key again at any time.',
-   confirmLabel:'Remove key',
-   run: async()=>saveEngine({clearKey:true,mode:'local'})
-  });
- }
 
  return <>
   <PageHead title="Platform administration" subtitle="Owner-only workspace and account oversight" actions={<button className="btn secondary sm" onClick={()=>load()}>Refresh</button>}/>
@@ -195,52 +166,8 @@ export default function Admin() {
    {cryptoLocks.some(l=>l.cancelRequestedAt)&&<div className="notice warn" role="status"><b>Cancellation requests:</b> Customers asked to cancel open USDT orders. Investigate wallet history and any transfers before closing them.</div>}
    {pendingCount>0&&<div className="notice warn" role="status"><b>Payment alert:</b> {pendingCount} USDT payment(s) awaiting your review.</div>}
    <nav className="admin-workspace-tabs" role="tablist" aria-label="Administration work areas">
-    {[['overview','Overview',''],['payments','Payments',pendingCount||''],['workspaces','Workspaces',spaces.length||''],['users','Users',users.length||''],['engine','Engine',''],['support','Support',contactMessages.length||'']].map(([key,label,count])=><button key={key} type="button" role="tab" aria-selected={activeTab===key} className={activeTab===key?'active':''} onClick={()=>setActiveTab(key)}>{label}{count!==''&&<span className="badge">{count}</span>}</button>)}
+    {[['overview','Overview',''],['payments','Payments',pendingCount||''],['workspaces','Workspaces',spaces.length||''],['users','Users',users.length||''],['support','Support',contactMessages.length||'']].map(([key,label,count])=><button key={key} type="button" role="tab" aria-selected={activeTab===key} className={activeTab===key?'active':''} onClick={()=>setActiveTab(key)}>{label}{count!==''&&<span className="badge">{count}</span>}</button>)}
    </nav>
-   {activeTab==='engine'&&<div className="admin-tab-content">
-   <div className="card luxe-card" style={{marginTop:16}}><h2>Verification engine · MailVeri</h2>
-    <p className="muted">Definitive mailbox proof for every verification path (imports, bulk runs, live sync, deep checks). The free local filters still run first, and the local SMTP probes stay as automatic fallback — the engine is never a dead end.</p>
-    {!engine?<p className="muted">Loading engine settings…</p>:<>
-     <div className="engine-grid">
-      <div><span className="muted">Status</span><br/><b className={engine.active?'engine-on':'engine-off'}>{engine.active?'● MailVeri active':'○ Local fallback'}</b></div>
-      <div><span className="muted">Mode</span><br/>{engine.mode==='mailveri'?'Deep proof via MailVeri':'Local pipeline only'}</div>
-      <div><span className="muted">API key</span><br/>{engine.configured?<><code>{engine.keyMasked}</code> <span className="muted">({engine.keySource})</span></>:<span className="muted">not set</span>}</div>
-      <div><span className="muted">MailVeri balance</span><br/><b>{engine.balance==null?'—':Number(engine.balance).toLocaleString()}</b>{engine.lowBalance&&<span className="badge warn" style={{marginLeft:6}}>low</span>}</div>
-      <div><span className="muted">Credits spent</span><br/>{Number(engine.spentCredits||0).toLocaleString()} across {Number(engine.calls||0).toLocaleString()} calls</div>
-      <div><span className="muted">MailVeri verdicts</span><br/>{Number(engine.counts?.mailveriVerified||0).toLocaleString()} contacts</div>
-     </div>
-     {engine.lowBalance&&<div className="notice warn" role="status">MailVeri balance is {Number(engine.balance).toLocaleString()} — below 500. Top up at app.mailveri.com. Verification keeps working meanwhile: MailVeri UNKNOWN falls back to the local SMTP probes.</div>}
-     <div className="engine-controls">
-      <input type="password" aria-label="MailVeri API key" placeholder={engine.configured?'Paste a new key to replace the current one':'API key from app.mailveri.com/api-keys'} value={engineKey} onChange={e=>setEngineKey(e.target.value)}/>
-      <button className="btn secondary sm" disabled={!!busy||!engineKey.trim()} onClick={()=>saveEngine({apiKey:engineKey.trim()})}>{busy==='engine'?'Saving…':'Save key & activate'}</button>
-      {engine.configured&&<button className="btn ghost sm" disabled={!!busy} onClick={clearEngineKey}>Clear key</button>}
-      <button className="btn ghost sm" disabled={!!busy||!engine.configured} onClick={()=>saveEngine({mode:engine.mode==='mailveri'?'local':'mailveri'})}>{engine.mode==='mailveri'?'Switch to local-only':'Switch to MailVeri'}</button>
-     </div>
-     <p className="muted" style={{fontSize:11.5,marginTop:8}}>Key stored encrypted · never returned to the browser in full · mode switches apply from the next verification run. Endpoint: {engine.endpoint} · max {engine.concurrency} concurrent checks.</p>
-    </>}
-   </div>
-   <div className="card luxe-card" style={{marginTop:16}}><h2>Live test · single address</h2>
-    <p className="muted">Runs one real engine call, exactly like a verification. Definitive answers cost 1 MailVeri credit; UNKNOWN, timeouts and errors cost 0 credits and fall through to the local probes.</p>
-    <div className="engine-controls">
-     <input type="email" aria-label="Test email" placeholder="someone@company.com" value={testEmail} onChange={e=>setTestEmail(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')runEngineTest();}}/>
-     <button className="btn secondary sm" disabled={!!busy||!engine?.configured||!testEmail.includes('@')} onClick={runEngineTest}>{busy==='engine-test'?'Checking…':'Run test'}</button>
-    </div>
-    {testResult&&<div className="notice" role="status" style={{marginTop:10,background:testResult.decided?'#e6f7ef':'#fff5df',borderColor:testResult.decided?'#a7e8c5':'#f0e0b0',color:testResult.decided?'#0b6b45':'#7a5209'}}>
-     <b>{testResult.decided?`${testResult.mvStatus}${testResult.qualityScore!=null?` · quality ${testResult.qualityScore}/100`:''}`:`No definitive answer · ${testResult.error||'fallback'}`}</b>
-     <div style={{fontSize:12.5,marginTop:4}}>{testResult.decided?`balance ${testResult.balance??'—'} · ${testResult.creditsUsed??1} credit(s) · ${testResult.durationMs??'—'} ms${testResult.isForwarding?' · forwarding address':''}`:'Local SMTP probes would run next — never a dead end.'}</div>
-     {testResult.note&&<div style={{fontSize:11.5,marginTop:4,opacity:.8}}>{testResult.note}</div>}
-    </div>}
-   </div>
-   <div className="card luxe-card" style={{marginTop:16}}><h2>How a verification runs</h2>
-    <ol className="engine-pipeline">
-     <li><b>Free filters</b> — format, disposable, role, typo dictionaries, DNS/MX. Obvious junk never costs a MailVeri credit.</li>
-     <li><b>MailVeri deep check</b> — when active, definitive answers (valid · invalid · catch-all · role · full · disposable) decide the verdict.</li>
-     <li><b>Verdict saved</b> — status, confidence and quality score stamped with the engine name on the contact.</li>
-     <li><b>Local fallback</b> — UNKNOWN or an engine error falls through to our own catch-all and SMTP RCPT probes.</li>
-    </ol>
-    <p className="muted" style={{fontSize:11.5,marginTop:8}}>Honesty note: an engine verdict is strong evidence, not a guarantee — catch-all domains and role inboxes stay on review no matter which engine answered, and we never claim 100% accuracy.</p>
-   </div>
-   </div>}
    {activeTab==='overview'&&<div className="admin-tab-content">
    <div className="notice warn">Crypto review requires a verified on-chain transfer and owner approval. Email delivery may fail; check the dashboard. Manual plan overrides do not record payments. Independently test and review the integration before accepting funds.</div>
    {setup && <div className="card luxe-card" style={{marginTop:16}}><h2>Connection status</h2>

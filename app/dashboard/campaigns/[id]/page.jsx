@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { get, getStrict, post, patch, del } from '../../../../lib/api';
@@ -10,10 +10,22 @@ import Icon from '../../../../components/Icon';
 import { Bars } from '../../../../components/Charts';
 import { useToast } from '../../../../components/ToastProvider';
 import { notify } from '../../../../lib/notify';
+import { timezoneGroups, timezoneLabel } from '../../../../lib/timezones.mjs';
 
 const empty = { campaign: null, summary: {}, percentages: {}, timeline: {}, events: [], eventsTotal: 0, byAccount: {}, recipients: 0, paceActual: null };
 const tone = t => ['bounced','complained'].includes(t) ? 'danger' : ['opened','clicked','replied','delivered'].includes(t) ? 'ok' : t === 'queued' ? 'warn' : '';
 const pct = v => `${v ?? 0}%`;
+
+const paceFrom = c => {
+ const sp = c.sendPolicy || {}, blast = c.sendMode === 'blast';
+ const hh = h => `${String(h).padStart(2,'0')}:00`;
+ return { sendMode: blast ? 'blast' : 'human', dailyCap: Number(sp.dailyCap) || (blast ? 5000 : 50),
+  gapSeconds: Number(c.gapSeconds) || Math.round((Number(sp.minDelaySec || 45)+Number(sp.maxDelaySec || 90))/2),
+  timezone: sp.schedule ? (sp.timezone || 'UTC') : 'UTC',
+  startTime: sp.schedule?.startTime || hh(blast ? 0 : (sp.activeHours?.start ?? 9)),
+  endTime: sp.schedule?.endTime || hh(blast ? 24 : (sp.activeHours?.end ?? 18)),
+  daysOfWeek: sp.schedule?.daysOfWeek || (blast || sp.weekend ? [1,2,3,4,5,6,7] : [1,2,3,4,5]) };
+};
 
 export default function CampaignDetail(){
  const { id } = useParams();
@@ -26,6 +38,25 @@ export default function CampaignDetail(){
  const [preflight,setPreflight] = useState(null);
  const [prog,setProg] = useState(null);
  const [pace,setPace] = useState(null);
+ const paceDirty = useRef(false);
+ const [paceChanged,setPaceChanged] = useState(false), [paceBusy,setPaceBusy] = useState(false);
+ const [paceError,setPaceError] = useState('');
+ const editPace = update => { paceDirty.current=true; setPaceChanged(true); setPaceError(''); setPace(v=>({...v,...update})); };
+ const resetPace = () => { paceDirty.current=false; setPaceChanged(false); setPaceError(''); if(data.campaign)setPace(paceFrom(data.campaign)); };
+ const savePace = async e => {
+  e.preventDefault(); setPaceError('');
+  if (!pace.daysOfWeek.length) { setPaceError('Choose at least one sending day.'); return; }
+  if (pace.endTime <= pace.startTime) { setPaceError('End time must be later than start time.'); return; }
+  setPaceBusy(true);
+  try {
+   const {startTime,endTime,daysOfWeek,...rest}=pace;
+   const r=await patch(`/campaigns/${encodeURIComponent(id)}/pacing`, {...rest,
+    dailyCap:Number(pace.dailyCap),gapSeconds:Number(pace.gapSeconds),schedule:{startTime,endTime,daysOfWeek}});
+   setData(v=>({...v,campaign:{...v.campaign,sendMode:r.sendMode,sendPolicy:r.sendPolicy,gapSeconds:r.gapSeconds}}));
+   paceDirty.current=false; setPaceChanged(false); toast(r.message || 'Sending pace saved');
+  } catch(e) { setPaceError(e.message || 'Could not save sending pace.'); }
+  finally { setPaceBusy(false); }
+ };
  const [senderAccounts,setSenderAccounts] = useState([]);
  const [senderSel,setSenderSel] = useState([]);
  const [sendersBusy,setSendersBusy] = useState(false);
@@ -35,20 +66,8 @@ export default function CampaignDetail(){
  const load = async () => {
   if (!id) return;
   setBusy(true);
-  try { const r = await get(`/campaigns/${encodeURIComponent(id)}/tracking?eventSkip=0&eventLimit=100`); if (r && !Array.isArray(r)) setData(r); }
+  try { const r = await get(`/campaigns/${encodeURIComponent(id)}/tracking?includeEvents=0`); if (r && !Array.isArray(r)) setData(r); }
   finally { setBusy(false); setLoaded(true); }
- };
- // Event stream paging: fetch one more page and append — a campaign with
- // millions of events never loads (or renders) everything at once.
- const loadMoreEvents = async () => {
-  if (!id || busy) return;
-  const skip = (data.events || []).length;
-  if (data.eventsTotal && skip >= data.eventsTotal) return;
-  setBusy(true);
-  try {
-   const r = await get(`/campaigns/${encodeURIComponent(id)}/tracking?eventSkip=${skip}&eventLimit=100`);
-   if (r && !Array.isArray(r)) setData(d => ({ ...d, events: [...(d.events || []), ...(r.events || [])], eventsTotal: r.eventsTotal ?? d.eventsTotal }));
-  } finally { setBusy(false); }
  };
  useEffect(() => { load(); }, [id]);
 
@@ -58,37 +77,10 @@ export default function CampaignDetail(){
  // Pace editor mirrors the campaign's live policy; refreshed whenever tracking reloads.
  useEffect(() => {
   const c = data.campaign; if (!c) return;
-  const sp = c.sendPolicy || {};
-  setPace({
-   dailyCap: Number(sp.dailyCap) || 50,
-   gapSeconds: Number(c.gapSeconds) || Number(sp.minDelaySec && Math.round((Number(sp.minDelaySec) + Number(sp.maxDelaySec || sp.minDelaySec)) / 2)) || 45,
-   timezone: sp.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-   startTime: sp.schedule?.startTime || '09:00',
-   endTime: sp.schedule?.endTime || '17:00',
-   daysOfWeek: Array.isArray(sp.schedule?.daysOfWeek) && sp.schedule.daysOfWeek.length ? sp.schedule.daysOfWeek : [1,2,3,4,5]
-  });
+  if (!paceDirty.current) setPace(paceFrom(c));
   setSenderSel(c.accountPool || []);
  }, [data.campaign]);
 
-
- // Full event stream grouped per lead — every lead starts collapsed so a big
- // campaign shows one tidy row per contact instead of hundreds of event rows.
- const [openLeads, setOpenLeads] = useState(() => new Set());
- const leads = useMemo(() => {
-  const map = new Map();
-  for (const e of (data.events || [])) {
-   const key = e.email || 'unknown recipient';
-   if (!map.has(key)) map.set(key, []);
-   map.get(key).push(e);
-  }
-  return [...map.entries()].map(([email, events]) => ({ email, events, latest: events[0] }));
- }, [data.events]);
- const toggleLead = email => setOpenLeads(prev => {
-  const next = new Set(prev);
-  if (next.has(email)) next.delete(email); else next.add(email);
-  return next;
- });
- const allOpen = leads.length > 0 && openLeads.size === leads.length;
 
  const c = data.campaign || {};
  const s = data.summary || {}, p = data.percentages || {};
@@ -109,13 +101,8 @@ export default function CampaignDetail(){
     if (alive) setProg(r);
     if (alive && ticks % 3 === 0) {
      try {
-      const tr = await get(`/campaigns/${encodeURIComponent(id)}/tracking?eventSkip=0&eventLimit=100`);
-      if (alive && tr && !Array.isArray(tr)) setData(d => ({
-       ...tr,
-       // Keep pages the user already expanded via "load more".
-       events: (tr.events || []).length >= (d.events || []).length ? tr.events : d.events,
-       eventsTotal: tr.eventsTotal ?? d.eventsTotal
-      }));
+      const tr = await get(`/campaigns/${encodeURIComponent(id)}/tracking?includeEvents=0`);
+      if (alive && tr && !Array.isArray(tr)) setData(tr);
      } catch { /* keep the last snapshot */ }
     }
     if (alive) setPollDelay(d => (d === 5000 ? d : 5000));
@@ -149,12 +136,20 @@ export default function CampaignDetail(){
   try { const r = await post(`/campaigns/${encodeURIComponent(id)}/test-send`,{email:testEmail}); setTestResult(r); toast('Test accepted by the provider; check the inbox'); load(); }
   catch(e){ notify(toast, e); } };
 
+ const syncBounces = async () => {
+  if (busy) return;
+  setBusy(true);
+  try { const r = await post(`/campaigns/${encodeURIComponent(id)}/tracking/sync`, {});
+   toast(r.errors?.length ? 'Some mailbox connections failed. Review bounce tracking below.' : `${r.processed} mailbox(es) scanned; ${r.bounced} report(s) queued for processing.`);
+  } catch(e) { notify(toast,e); } finally { setBusy(false); await load(); }
+ };
+
  const cards = [
   ['Queued',s.queued||0,`${p.progress||0}% complete`,'#7c3aed'],
   ['Sent',s.sent||0,'accepted by provider','#2563eb'],
-  ['Delivered',s.delivered||0,`${pct(p.delivery)} delivery rate${data.deliveryEstimated?' (est.)':''}`,'#0f9d6e'],
-  ['Opened',s.opened||0,`${pct(p.open)} of delivered`,'#b58a3a'],
-  ['Clicked',s.clicked||0,`${pct(p.click)} of delivered`,'#1d9d9d'],
+  ['Delivered',s.delivered||0,`${pct(p.delivery)} estimated · sent minus bounced`,'#0f9d6e'],
+  ['Opened',s.opened||0,`${pct(p.open)} of ${data.engagementBasis || 'sent'}`,'#b58a3a'],
+  ['Clicked',s.clicked||0,`${pct(p.click)} of ${data.engagementBasis || 'sent'}`,'#1d9d9d'],
   ['Bounced',s.bounced||0,`${pct(p.bounce)} bounce rate`,'#d64550'],
   ['Complained',s.complained||0,`${pct(p.complaint)} complaint rate`,'#d64550'],
   ['Unsubscribed',s.unsubscribed||0,`${pct(p.unsubscribe)} opt-out rate`,'#b7791f']
@@ -166,12 +161,23 @@ export default function CampaignDetail(){
  return <>
   <PageHead title={c.name || 'Campaign details'} subtitle={`${c.stream || 'campaign'} · ${c.status || 'loading'} · ${data.recipients||0} recipients`}
    actions={<div className="row"><Link className="btn secondary sm" href="/dashboard/campaigns"><Icon name="chevron" size={14}/> Back</Link>
+    <button className="btn ghost sm" disabled={busy} onClick={syncBounces}>Sync delivery reports</button>
     <button className="btn ghost sm" onClick={runPreflight}><Icon name="check" size={14}/> Preflight</button>
     <button className="btn secondary sm" onClick={()=>{setTestOpen(true);setTestResult(null);setTestEmail('');}}><Icon name="mail" size={14}/> Send test</button>
     {['draft','paused','scheduled'].includes(c.status)
       ? <button className="btn sm" onClick={launch}><Icon name="bolt" size={14}/> {c.status==='scheduled'?'Launch now':'Launch'}</button>
       : c.status === 'queued' ? <button className="btn ghost sm" onClick={pause}>Pause</button> : null}
    </div>}/>
+
+  <div className="notice" style={{marginTop:12}}>
+   Delivered is estimated as Sent − Bounced. It updates when delivery failures arrive; it is not an inbox-placement or confirmed-receipt count.
+  </div>
+  {(data.bounceTracking || []).length > 0 && <div className="card" style={{marginTop:12}}>
+   <h3>Delivery report tracking</h3>
+   {data.bounceTracking.map(a=><div key={a.accountId} className="mini-row">
+    <span>{a.email}</span><span>{a.hasError ? 'Connection error — check mailbox settings' : a.status !== 'verified' ? 'Not configured — set up IMAP tracking' : a.lastPolledAt ? `Last scanned: ${new Date(a.lastPolledAt).toLocaleString()}` : 'Waiting for first scan'}</span>
+   </div>)}
+  </div>}
 
   {c.status === 'scheduled' && c.startAt && <div className="notice" style={{marginTop:12}}>
    <b>Scheduled</b> — this campaign starts automatically <b>{new Date(c.startAt).toLocaleString()}</b>. Nothing sends before that.
@@ -247,7 +253,7 @@ export default function CampaignDetail(){
   {pace && <div className="card luxe-card" style={{marginTop:14}}>
    <div className="mini-row">
     <h2 style={{margin:0}}>Sending pace</h2>
-    <span className="badge">read-only · how this campaign sends</span>
+    <span className="badge">{paceChanged?'Unsaved preview':'Editable campaign settings'}</span>
    </div>
    <div className="row" style={{gap:8,marginTop:8,flexWrap:'wrap',alignItems:'center'}}>
     <span className="muted" style={{fontSize:12,fontWeight:600}}>Mode</span>
@@ -291,9 +297,25 @@ export default function CampaignDetail(){
      <div className="muted" style={{fontSize:11}}>Throughput</div>
      <b>{Number(data.paceActual.perHour).toLocaleString()}/hr</b></div> : null}
    </div> : <div className="muted" style={{fontSize:12,marginTop:12}}>No sends yet — the actual pace appears once the first email goes out.</div>}
-   <div className="notice" style={{marginTop:12}}>
-    Pace is fixed while the campaign runs. This card shows how sending <b>actually happened</b> — it cannot be changed here.
-   </div>
+   <details className="pace-disclosure">
+    <summary>Edit sending pace <span>{paceChanged ? 'Unsaved changes' : 'Mode, daily limit & schedule'}</span></summary>
+    <form onSubmit={savePace}>
+     <fieldset disabled={paceBusy} className="pace-fields">
+      <label>Sending mode<select value={pace.sendMode} onChange={e=>editPace({sendMode:e.target.value})}><option value="human">Human-paced</option><option value="blast">Blast</option></select></label>
+      <label>Daily limit · entire campaign<input type="number" min="1" max="10000" required value={pace.dailyCap} onChange={e=>editPace({dailyCap:e.target.value})}/></label>
+      <label>Approx. interval between emails (seconds)<input type="number" min="5" max="3600" required disabled={pace.sendMode==='blast'} value={pace.gapSeconds} onChange={e=>editPace({gapSeconds:e.target.value})}/><small>{pace.sendMode==='blast'?'Blast sends back-to-back; interval applies to human mode.':'Natural variation is added around this interval.'}</small></label>
+      <label>Timezone<select required value={pace.timezone} onChange={e=>editPace({timezone:e.target.value})} aria-describedby="pace-timezone-help">
+       {timezoneGroups(pace.timezone).map(group=><optgroup key={group.label} label={group.label}>{group.zones.map(zone=><option key={zone} value={zone}>{timezoneLabel(zone)}</option>)}</optgroup>)}
+      </select><small id="pace-timezone-help">Sending window follows this timezone, including daylight-saving changes where applicable.</small></label>
+      <label>Window starts<input type="time" required value={pace.startTime} onChange={e=>editPace({startTime:e.target.value})}/></label>
+      <label>Window ends (24:00 = midnight)<input required pattern="([01][0-9]|2[0-3]):[0-5][0-9]|24:00" placeholder="18:00" value={pace.endTime} onChange={e=>editPace({endTime:e.target.value})}/></label>
+      <div className="pace-days"><span>Sending days</span><div className="row" style={{flexWrap:'wrap',gap:6}}>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((day,i)=><button type="button" key={day} className={`chip ${pace.daysOfWeek.includes(i+1)?'chip-active':''}`} aria-pressed={pace.daysOfWeek.includes(i+1)} onClick={()=>editPace({daysOfWeek:pace.daysOfWeek.includes(i+1)?pace.daysOfWeek.filter(d=>d!==i+1):[...pace.daysOfWeek,i+1].sort((a,b)=>a-b)})}>{day}</button>)}</div></div>
+     </fieldset>
+     <p className="muted">Daily limit is shared across this campaign’s mailboxes and resets at 00:00 UTC. Settings apply on the next worker tick; a sleeping worker may wait until its scheduled wake-up. Saving does not resume a paused campaign or cancel an email already in flight.</p>
+     {paceError && <div className="notice danger" role="alert">{paceError}</div>}
+     <div className="row"><button className="btn" disabled={paceBusy||!paceChanged}>{paceBusy?'Saving…':'Save pace'}</button><button type="button" className="btn secondary" disabled={paceBusy||!paceChanged} onClick={resetPace}>Cancel changes</button></div>
+    </form>
+   </details>
   </div>}
 
   {['queued','paused'].includes(c.status) && <div className="card luxe-card" style={{marginTop:14}}>
@@ -339,7 +361,7 @@ export default function CampaignDetail(){
 
   <div className="detail-stats">
    {cards.map(([label,value,note,color])=><div className="card luxe-card funnel-card" key={label}>
-    <div className="stat-label">{label}</div><div className="stat" style={{color}}>{value}</div>
+    <div className="stat-label">{label}</div><div className="stat" style={{color: value === 'Not confirmed' ? 'var(--muted)' : color, ...(value === 'Not confirmed' ? {fontSize:24} : {})}}>{value}</div>
     <div className="muted" style={{fontSize:11}}>{note}</div>
    </div>)}
   </div>
@@ -350,7 +372,7 @@ export default function CampaignDetail(){
    </div>
    <div className="card luxe-card"><h2>Deliverability signals</h2>
     <div className="signal-grid">
-     <div><span className="stat-label">Delivery</span><b>{pct(p.delivery)}{data.deliveryEstimated?' est.':''}</b></div>
+     <div><span className="stat-label">Delivery</span><b>{pct(p.delivery)} estimated</b></div>
      <div><span className="stat-label">Open</span><b>{pct(p.open)}</b></div>
      <div><span className="stat-label">Click</span><b>{pct(p.click)}</b></div>
      <div><span className="stat-label">Bounce</span><b style={{color:'var(--danger)'}}>{pct(p.bounce)}</b></div>
@@ -363,57 +385,11 @@ export default function CampaignDetail(){
 
   {Object.keys(data.byAccount||{}).length>0 && <div className="card luxe-card" style={{marginTop:16}}>
    <h2>Account performance</h2>
-   <div className="table-card"><table><thead><tr><th>Account</th><th>Sent</th><th>Delivered</th><th>Opened</th><th>Clicked</th><th>Bounced</th></tr></thead><tbody>
+   <div className="table-card"><table><thead><tr><th>Account</th><th>Sent</th><th>Delivered (est.)</th><th>Opened</th><th>Clicked</th><th>Bounced</th></tr></thead><tbody>
     {Object.entries(data.byAccount).map(([name,v])=><tr key={name}><td><b>{name}</b></td><td>{v.sent||0}</td><td>{v.delivered||0}</td>
      <td>{v.opened||0}</td><td>{v.clicked||0}</td><td>{v.bounced||0}</td></tr>)}
    </tbody></table></div>
   </div>}
-
-  <div className="card luxe-card" style={{marginTop:16}}>
-   <div className="mini-row">
-    <h2 style={{margin:0}}>Full event stream <span className="muted" style={{fontSize:12,fontWeight:400}}>· {leads.length} lead{(leads.length===1?'':'s')} · click a lead to expand</span></h2>
-    <div className="row" style={{gap:8}}>
-     <button className="btn ghost sm" onClick={() => setOpenLeads(allOpen ? new Set() : new Set(leads.map(l => l.email)))} disabled={!leads.length}>
-      {allOpen ? 'Collapse all' : 'Expand all'}
-     </button>
-     <button className="btn ghost sm" onClick={load} disabled={busy}><Icon name="refresh" size={14}/> Refresh</button>
-    </div>
-   </div>
-   <div className="table-card"><table><thead><tr><th style={{width:'46%'}}>Lead</th><th>Events</th><th>Latest</th><th>Last seen</th></tr></thead><tbody>
-    {leads.map(({ email, events, latest }) => (
-     <Fragment key={email}>
-      <tr className="lead-row" onClick={() => toggleLead(email)} aria-expanded={openLeads.has(email)}>
-       <td><span className="lead-caret">{openLeads.has(email) ? '▾' : '▸'}</span><b>{email}</b></td>
-       <td>{events.length}</td>
-       <td><span className={`badge ${tone(latest.type)}`}>{latest.type}</span></td>
-       <td className="muted">{latest.createdAt?.replace('T',' ').slice(0,19)||'—'}</td>
-      </tr>
-      {openLeads.has(email) && events.map((e, i) => (
-       <tr key={e._id || i} className="lead-event">
-        <td colSpan={4}>
-         <div className="row" style={{gap:10,flexWrap:'wrap',fontSize:12}}>
-          <span className={`badge ${tone(e.type)}`}>{e.type}</span>
-          <span className="muted">{e.createdAt?.replace('T',' ').slice(0,19)||'—'}</span>
-          <span className="mono">{e.messageId?.slice(0,12)||'—'}</span>
-          <span className="muted">{e.provider||'—'}</span>
-          <span className="muted">{e.url||e.scope||e.classification||e.note||''}</span>
-         </div>
-        </td>
-       </tr>
-      ))}
-     </Fragment>
-    ))}
-    {!leads.length && <tr><td colSpan={4}><div className="empty">No events yet — launch or send a test.</div></td></tr>}
-   </tbody></table></div>
-   <div className="row" style={{justifyContent:'space-between',alignItems:'center',marginTop:10,flexWrap:'wrap',gap:8}}>
-    <span className="muted" style={{fontSize:11.5}}>
-     Showing {Number((data.events||[]).length).toLocaleString()} of {Number(data.eventsTotal||0).toLocaleString()} events
-    </span>
-    {(data.eventsTotal||0) > (data.events||[]).length
-     ? <button className="btn secondary sm" disabled={busy} onClick={loadMoreEvents}>{busy?'Loading…':'Load more events'}</button>
-     : <span className="muted" style={{fontSize:11.5}}>All events loaded</span>}
-   </div>
-  </div>
 
   {testOpen && <Modal title="Send tracked test" onClose={()=>setTestOpen(false)}
    footer={<><button className="btn secondary" onClick={()=>setTestOpen(false)}>Close</button>

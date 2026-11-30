@@ -5,18 +5,20 @@ import PageHead from '../../../components/PageHead';
 import DashboardSkeleton from '../../../components/DashboardSkeleton';
 import { Bars, Donut, Sparkline } from '../../../components/Charts';
 export default function Analytics(){
- const [s,setS]=useState(null),[byAccount,setByAccount]=useState({});
+ const [s,setS]=useState(null),[byAccount,setByAccount]=useState({}),[timeline,setTimeline]=useState({});
  const [loaded,setLoaded]=useState(false);
  useEffect(()=>{Promise.allSettled([
   get('/analytics/overview').then(setS),
-  get('/analytics/by-account').then(setByAccount)
+  get('/analytics/by-account').then(setByAccount),
+  get('/analytics/tracking?limit=1').then(r=>setTimeline(r?.timeline||{}))
  ]).then(()=>setLoaded(true));},[]);
  if(!loaded) return <DashboardSkeleton variant="overview" />;
  return <>
   <PageHead title="Analytics" subtitle="One metric dictionary. Opens are secondary, not proof."/>
   <div className="grid" style={{gridTemplateColumns:'1.4fr 1fr'}}>
    <div className="card" style={{padding:20}}><h2>Delivery over time</h2>
-    <Bars data={['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((l,i)=>({label:l,value:[42,55,61,48,72,33,59][i]}))}/></div>
+    {Object.keys(timeline).length ? <Bars data={Object.entries(timeline).sort(([a],[b])=>a.localeCompare(b)).slice(-7).map(([day,row])=>({label:day.slice(5),value:row.delivered||0}))}/> : <div className="empty">No confirmed delivery receipts yet.</div>}
+    <p className="muted">Confirmed receipts only. Server acceptance, opens and clicks are not delivery receipts.</p></div>
    <div className="card" style={{padding:20,textAlign:'center'}}><h2 style={{textAlign:'left'}}>Event mix</h2>
     <Donut segments={[{value:s?.stats?.sent||0,color:'#2563eb'},{value:s?.stats?.delivered||0,color:'#0f9d6e'},
       {value:s?.stats?.bounced||0,color:'#d64550'}]}/></div>

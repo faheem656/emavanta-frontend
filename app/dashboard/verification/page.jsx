@@ -12,7 +12,10 @@ import { notify } from '../../../lib/notify';
 const arr = v => Array.isArray(v) ? v : (v?.items || []);
 
 const STATUS_META = {
-  VALID:      { label: 'Deliverable', color: '#0f9d6e' },
+  DISPOSABLE: { label: 'DISPOSABLE', color: '#d64550' },
+  ROLE_ACCOUNT: { label: 'ROLE_ACCOUNT', color: '#d97706' },
+  FULL_INBOX: { label: 'FULL_INBOX', color: '#d97706' },
+  VALID:      { label: 'VALID', color: '#0f9d6e' },
   INVALID:    { label: 'Invalid',      color: '#d64550' },
   CATCH_ALL:  { label: 'Catch-all',    color: '#f2a93b' },
   RISKY:      { label: 'Risky',        color: '#d97706' },
@@ -21,19 +24,13 @@ const STATUS_META = {
   ERROR:      { label: 'Error',        color: '#b45309' },
   UNVERIFIED: { label: 'Not checked',  color: '#cbd5e1' }
 };
-const STATUSES = ['VALID', 'INVALID', 'CATCH_ALL', 'RISKY', 'PENDING', 'UNKNOWN', 'ERROR'];
+const STATUSES = ['VALID', 'INVALID', 'DISPOSABLE', 'ROLE_ACCOUNT', 'FULL_INBOX', 'CATCH_ALL', 'RISKY', 'PENDING', 'UNKNOWN', 'ERROR'];
 
 const fmt = n => Number(n) < 0 ? 'Unlimited' : Number(n || 0).toLocaleString();
 
-// Bounce history beats any older "valid" verdict (stale rows self-heal on the
-// next run) — the badge must never claim a bounced address is deliverable.
-const effVerification = c => {
-  const v = c.verification;
-  if (!v?.status) return null;
-  if ((c.status === 'bounced' || c.status === 'complained') && v.status !== 'INVALID')
-    return { ...v, status: 'INVALID', reason: 'bounced' };
-  return v;
-};
+// Display the saved API verdict unchanged. Delivery status and suppression
+// remain separate and still control whether sending is permitted.
+const effVerification = c => c.verification?.status ? c.verification : null;
 
 export default function VerificationCenter() {
   const toast = useToast();
@@ -47,8 +44,8 @@ export default function VerificationCenter() {
   const [deepResult, setDeepResult] = useState(null);
   const [selectedLists, setSelectedLists] = useState([]);
   const [selectedRows, setSelectedRows] = useState([]);
-  const [unverifiedOnly, setUnverifiedOnly] = useState(true);
-  const [force, setForce] = useState(false);
+  const [unverifiedOnly, setUnverifiedOnly] = useState(false);
+  const force = false; // retained request compatibility; all explicit checks are paid re-checks
   const [busy, setBusy] = useState('');
   const [lastResult, setLastResult] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -157,25 +154,6 @@ export default function VerificationCenter() {
         <Link className="btn secondary sm" href="/dashboard/billing">Top up credits</Link>
       </div>} />
 
-    {/* ── Engine status — which deep-proof pipeline is answering ── */}
-    {stats?.engine && (
-      <div className="row" style={{ gap:8, marginBottom:12, flexWrap:'wrap' }}>
-        <span className={`badge ${stats.engine.active ? 'ok' : ''}`}>
-          {stats.engine.active ? 'Engine: MailVeri deep check' : 'Engine: local pipeline'}
-        </span>
-        {stats.engine.active && stats.engine.balance != null && (
-          <span className={`badge ${stats.engine.lowBalance ? 'warn' : ''}`}>
-            MailVeri balance: {Number(stats.engine.balance).toLocaleString()}{stats.engine.lowBalance ? ' · low — top up' : ''}
-          </span>
-        )}
-        {stats.engine.active && stats.engine.spentCredits > 0 && (
-          <span className="muted" style={{ fontSize:11.5 }}>
-            {Number(stats.engine.spentCredits).toLocaleString()} credits spent · {stats.engine.keyMasked}
-          </span>
-        )}
-      </div>
-    )}
-
     {/* ── LIMITS — packs only (no plan includes verification credits) ── */}
     <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(230px, 1fr))', gap:14 }}>
       <div className="card">
@@ -210,9 +188,8 @@ export default function VerificationCenter() {
         <div>
           <h2 style={{ margin:0, fontSize:16 }}>Deep check · one address</h2>
           <span className="muted" style={{ fontSize:12 }}>
-            Every method at once — dictionaries · DNS MX/A · catch-all probe · direct SMTP
-            mailbox proof · bounce history (suppression, IMAP/webhook events, real sends) —
-            then a clear <b>SEND</b> or <b>BOUNCE</b> verdict.
+            Check the address through our verification service. Every check uses 1 credit.
+            Results are saved automatically; uncertain results stay on review.
           </span>
         </div>
       </div>
@@ -222,23 +199,23 @@ export default function VerificationCenter() {
           onKeyDown={e=>{ if(e.key==='Enter') runDeepCheck(); }} style={{ flex:1 }}/>
         <button className="btn" disabled={deepBusy || noCredits || !deepEmail.trim()}
           onClick={runDeepCheck} title={noCredits ? 'No verification credits — buy a pack first' : '1 credit per check'}>
-          {deepBusy ? 'Checking all methods…' : 'Check: send or bounce?'}
+          {deepBusy ? 'Checking…' : 'Check: send or bounce?'}
         </button>
       </div>
       {noCredits && <p className="muted" style={{ fontSize:11.5, marginTop:8 }}>0 credits — buy a pack to run deep checks.</p>}
 
       {deepResult && (() => {
         const meta = {
-          send_confirmed: { cls:'ok', label:'SEND · confirmed', hint:'The receiving server accepted this exact mailbox — safest to send.' },
+          send_confirmed: { cls:'ok', label:'SEND · confirmed', hint:'The verification service returned a valid result. Delivery is not guaranteed.' },
           send_likely: { cls:'ok', label:'LIKELY SEND', hint:'Domain is healthy and strict; no direct mailbox proof — low bounce risk.' },
-          bounce: { cls:'danger', label:'BOUNCE · will not arrive', hint:'Do not send — suppressed, rejected or invalid. This address hard-fails.' },
+          bounce: { cls:'danger', label:'INVALID · do not send', hint:'The verification result is invalid. Keep this address out of sending campaigns.' },
           review: { cls:'warn', label:'REVIEW', hint:'No verdict yet (greylist or temporary error) — try again in a few minutes.' }
         }[deepResult.outcome] || { cls:'', label: deepResult.status, hint:'' };
         return <div style={{ marginTop:14, border:'1px solid var(--border)', borderRadius:12, padding:14 }}>
           <div className="mini-row">
             <div><b style={{ fontSize:14 }}>{deepResult.email}</b>
               <div className="muted" style={{ fontSize:12 }}>{meta.hint}</div></div>
-            <span className={`badge ${meta.cls}`} style={{ fontSize:13 }}>{meta.label}</span>
+            <span className={`badge ${meta.cls}`} style={{ fontSize:13 }}>{deepResult.status}</span>
           </div>
           <div style={{ display:'grid', gap:7, marginTop:12 }}>
             {(deepResult.methods || []).map((m, i) => <div key={i} className="row" style={{ gap:8, alignItems:'baseline' }}>
@@ -249,20 +226,13 @@ export default function VerificationCenter() {
           </div>
           <div className="muted" style={{ fontSize:11.5, marginTop:10 }}>
             {deepResult.charged === false
-              ? (deepResult.freeReason === 'bounce_history'
-                  ? 'Free — bounce history answered instantly, no probe needed.'
-                  : 'Refunded — the check produced no verdict.')
+              ? 'Refunded — the check produced no verdict.'
               : 'Charged 1 credit.'}
             {deepResult.confidence ? ` · confidence: ${deepResult.confidence}` : ''}
             {deepResult.confidenceScore != null
               ? ` · score ${deepResult.confidenceScore}/100 (${deepResult.confidenceBand || '—'})`
               : ''}
-            {deepResult.engine
-              ? ` · engine: ${deepResult.engine === 'mailveri'
-                  ? `MailVeri deep check${deepResult.qualityScore != null ? ` (quality ${deepResult.qualityScore}/100)` : ''}`
-                  : 'Emavanta local pipeline'}`
-              : ''}
-            {deepResult.mailBalance != null ? ` · MailVeri balance ${deepResult.mailBalance}` : ''}
+
           </div>
           {deepResult.confidenceReasons?.length > 0 && (
             <div className="muted" style={{ fontSize:11, marginTop:4 }}>
@@ -304,7 +274,7 @@ export default function VerificationCenter() {
           <h2 style={{ margin:0, fontSize:16 }}>Run a check</h2>
           <span className="muted" style={{ fontSize:12 }}>
             Pick one or many lists — they are verified together in a single run.
-            Fresh results are skipped free of charge.
+            Every selected address is checked again and uses 1 credit.
           </span>
         </div>
         <span className="badge">{selectedLists.length} list(s) · {fmt(selectedListContacts)} contacts</span>
@@ -335,14 +305,11 @@ export default function VerificationCenter() {
         {/* options + run */}
         <div style={{ border:'1px solid var(--border)', borderRadius:12, padding:14, display:'flex', flexDirection:'column', gap:10 }}>
           <label className="check-row" style={{ fontSize:12.5 }}>
-            <input type="checkbox" checked={unverifiedOnly} disabled={force}
+            <input type="checkbox" checked={unverifiedOnly}
               onChange={e => setUnverifiedOnly(e.target.checked)} />
             Only contacts never checked before
           </label>
-          <label className="check-row" style={{ fontSize:12.5 }}>
-            <input type="checkbox" checked={force} onChange={e => setForce(e.target.checked)} />
-            Force re-check everything <span className="muted">(uses credits even if fresh)</span>
-          </label>
+
 
           <div className="divider" style={{ margin:'2px 0' }}/>
 
@@ -360,12 +327,11 @@ export default function VerificationCenter() {
           </button>
 
           {lastResult && <div className="notice ok" style={{ fontSize:12, marginTop:0 }}>
-            <b>Queued {fmt(lastResult.queued)}</b> · {fmt(lastResult.skippedFresh)} fresh skipped (free) ·
+            <b>Queued {fmt(lastResult.queued)}</b> ·
             {' '}{fmt(lastResult.total)} in scope · {lastResult.at.toLocaleTimeString()}
           </div>}
           <div className="muted" style={{ fontSize:11, marginTop:'auto' }}>
-            1 credit = 1 real check. Duplicates inside a run, fresh re-checks and
-            refunded “unknown” results cost nothing.
+            1 credit = 1 real check, including re-checks. Unknown and error results are refunded.
           </div>
         </div>
       </div>
@@ -414,9 +380,9 @@ export default function VerificationCenter() {
               {!(c.listIds || []).length && <span className="muted" style={{ fontSize:11 }}>—</span>}
             </div></td>
             <td>{(() => { const v = effVerification(c); return v
-              ? <span className={`badge ${{ VALID:'ok', INVALID:'danger', CATCH_ALL:'warn', RISKY:'warn', ERROR:'warn', PENDING:'', UNKNOWN:'' }[v.status] || ''}`}
+              ? <span className={`badge ${{ VALID:'ok', INVALID:'danger',DISPOSABLE:'danger',ROLE_ACCOUNT:'warn',FULL_INBOX:'warn', CATCH_ALL:'warn', RISKY:'warn', ERROR:'warn', PENDING:'', UNKNOWN:'' }[v.status] || ''}`}
                   title={v.reason || ''}>
-                  {v.status === 'CATCH_ALL' ? 'catch-all' : v.status.toLowerCase()}
+                  {v.status}
                 </span>
               : <span className="muted" style={{ fontSize:11 }}>not checked</span>; })()}</td>
             <td className="muted" style={{ fontSize:11.5 }}>
@@ -443,17 +409,15 @@ export default function VerificationCenter() {
       <div className="row" style={{ gap:8, flexWrap:'wrap', marginTop:10 }}>
         <span className="chip"><b>Every check costs 1 credit</b> — no free re-checks</span>
         <span className="chip">“Unknown” refunded automatically</span>
-        <span className="chip">Errors refunded · auto-retried</span>
+        <span className="chip">Errors refunded · retry later</span>
         <span className="chip">Credits never expire</span>
         <span className="chip">Bounce / unsub / complaint protection always free</span>
         <span className="chip">Plans include none — credits come from packs only</span>
       </div>
       <p className="muted" style={{ fontSize:12, marginTop:10, marginBottom:0 }}>
-        How a check runs: syntax → disposable/role/typo dictionaries → <b>DNS MX/A lookup</b> →
-        per-domain <b>SMTP catch-all probe</b> → on strict domains a direct <b>SMTP RCPT check of
-        the mailbox itself</b> (server accepts = proven deliverable, server rejects 5xx = invalid).
-        Bounced/complained history always overrides everything — for free. No verifier can honestly
-        promise 100% accuracy, and we never claim it.
+        Each address is checked through the verification service, and the result is saved to your contacts.
+        No local fallback is used. An unavailable or inconclusive check stays on review and is refunded.
+        Verification reduces risk but cannot guarantee delivery or inbox placement.
       </p>
     </div>
   </>;
