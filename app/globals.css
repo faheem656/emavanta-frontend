@@ -51,3 +51,14 @@ code { background:#eef3fa; padding:2px 6px; border-radius:5px; color:#2554a0; }
 .session-illustration{height:155px;position:relative;display:grid;place-items:center;margin:20px auto 10px}.session-ring{position:absolute;width:128px;height:128px;border-radius:50%;border:1px solid #e0ebfd;border-top:3px solid #3174e9;animation:session-spin 2s linear infinite}.session-ring-alt{width:96px;height:96px;border-color:#e8effc;border-bottom:3px solid #7bb3ff;border-top:1px solid #e8effc;animation-direction:reverse;animation-duration:2.8s}.session-center{display:grid;place-items:center;width:66px;height:66px;color:#3174e9;background:linear-gradient(145deg,#f7fbff,#e6f0ff);border-radius:22px;box-shadow:0 8px 22px #3475de20}
 .session-eyebrow{color:#6d85a8;font-size:10px;letter-spacing:.16em;font-weight:800}.session-card h1{font-size:23px;letter-spacing:-.04em;margin:10px 0 10px}.session-dot{color:#4382ed}.session-card p{font-size:14px;color:#7586a1;line-height:1.6;margin:0 auto;max-width:290px}.session-progress{height:4px;background:#edf2fb;border-radius:9px;overflow:hidden;margin:31px 0 19px}.session-progress i{display:block;width:38%;height:100%;background:linear-gradient(90deg,#80b8ff,#377be8);border-radius:9px;animation:session-progress 1.7s ease-in-out infinite}.session-bottom{display:flex;justify-content:space-between;font-size:11px;color:#91a0b5;font-weight:600}.session-bottom i{display:inline-block;background:#40bd92;width:7px;height:7px;border-radius:50%;margin-right:5px}
 @keyframes session-spin{to{transform:rotate(360deg)}}@keyframes session-progress{0%{transform:translateX(-105%)}100%{transform:translateX(270%)}}@media(max-width:480px){.session-card{padding:32px 24px 24px}.session-card h1{font-size:21px}}@media(prefers-reduced-motion:reduce){.session-ring,.session-progress i{animation:none}.session-progress i{width:55%}}
+
+/* ── Verification engine (Admin → Engine tab) ─────────────────────────────── */
+.engine-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0;}
+.engine-grid>div{background:var(--surface,#fff);border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:10px 12px;font-size:13px;}
+.engine-grid .muted{font-size:11px;text-transform:uppercase;letter-spacing:.04em;}
+.engine-on{color:#0f7d59;}
+.engine-off{color:#96620f;}
+.engine-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px;}
+.engine-controls input{flex:1;min-width:240px;font-size:13px;padding:8px 10px;border:1px solid var(--border,#e5e7eb);border-radius:8px;background:var(--surface,#fff);color:var(--text,#111827);}
+.engine-pipeline{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.75;}
+.engine-pipeline li{margin-bottom:2px;}

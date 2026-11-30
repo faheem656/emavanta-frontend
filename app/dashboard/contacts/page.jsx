@@ -453,6 +453,9 @@ at every scale.</h3><p>Tokens bring contact details into your templates. CSV imp
       <h4>Verification</h4>
       {v ? <>
        <Row k="Status"><b>{v.status}</b> {v.reason?`· ${String(v.reason).replace(/_/g,' ')}`:''}</Row>
+       {v.engine&&<Row k="Engine">{v.engine==='mailveri'
+         ? <>MailVeri deep check{typeof v.qualityScore==='number'&&<b> · quality {v.qualityScore}/100</b>}</>
+         : 'Emavanta local pipeline'}</Row>}
        <Row k="Confidence">{v.confidence||'—'}
         {typeof v.confidenceScore === 'number' && <>
          <b> · {v.confidenceScore}/100</b>

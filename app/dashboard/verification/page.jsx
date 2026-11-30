@@ -157,6 +157,25 @@ export default function VerificationCenter() {
         <Link className="btn secondary sm" href="/dashboard/billing">Top up credits</Link>
       </div>} />
 
+    {/* ── Engine status — which deep-proof pipeline is answering ── */}
+    {stats?.engine && (
+      <div className="row" style={{ gap:8, marginBottom:12, flexWrap:'wrap' }}>
+        <span className={`badge ${stats.engine.active ? 'ok' : ''}`}>
+          {stats.engine.active ? 'Engine: MailVeri deep check' : 'Engine: local pipeline'}
+        </span>
+        {stats.engine.active && stats.engine.balance != null && (
+          <span className={`badge ${stats.engine.lowBalance ? 'warn' : ''}`}>
+            MailVeri balance: {Number(stats.engine.balance).toLocaleString()}{stats.engine.lowBalance ? ' · low — top up' : ''}
+          </span>
+        )}
+        {stats.engine.active && stats.engine.spentCredits > 0 && (
+          <span className="muted" style={{ fontSize:11.5 }}>
+            {Number(stats.engine.spentCredits).toLocaleString()} credits spent · {stats.engine.keyMasked}
+          </span>
+        )}
+      </div>
+    )}
+
     {/* ── LIMITS — packs only (no plan includes verification credits) ── */}
     <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(230px, 1fr))', gap:14 }}>
       <div className="card">
@@ -238,6 +257,12 @@ export default function VerificationCenter() {
             {deepResult.confidenceScore != null
               ? ` · score ${deepResult.confidenceScore}/100 (${deepResult.confidenceBand || '—'})`
               : ''}
+            {deepResult.engine
+              ? ` · engine: ${deepResult.engine === 'mailveri'
+                  ? `MailVeri deep check${deepResult.qualityScore != null ? ` (quality ${deepResult.qualityScore}/100)` : ''}`
+                  : 'Emavanta local pipeline'}`
+              : ''}
+            {deepResult.mailBalance != null ? ` · MailVeri balance ${deepResult.mailBalance}` : ''}
           </div>
           {deepResult.confidenceReasons?.length > 0 && (
             <div className="muted" style={{ fontSize:11, marginTop:4 }}>

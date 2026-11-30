@@ -11,7 +11,7 @@ import { Bars } from '../../../../components/Charts';
 import { useToast } from '../../../../components/ToastProvider';
 import { notify } from '../../../../lib/notify';
 
-const empty = { campaign: null, summary: {}, percentages: {}, timeline: {}, events: [], eventsTotal: 0, problems: [], byAccount: {}, recipients: 0, paceActual: null };
+const empty = { campaign: null, summary: {}, percentages: {}, timeline: {}, events: [], eventsTotal: 0, byAccount: {}, recipients: 0, paceActual: null };
 const tone = t => ['bounced','complained'].includes(t) ? 'danger' : ['opened','clicked','replied','delivered'].includes(t) ? 'ok' : t === 'queued' ? 'warn' : '';
 const pct = v => `${v ?? 0}%`;
 
@@ -359,14 +359,7 @@ export default function CampaignDetail(){
    </div>
   </div>
 
-  {(data.problems||[]).length>0 && <div className="card luxe-card" style={{marginTop:16}}>
-   <h2>Needs attention <span className="badge danger">{(data.problems||[]).length}</span></h2>
-   <div className="table-card"><table><thead><tr><th>Event</th><th>Recipient</th><th>When</th><th>Detail</th></tr></thead><tbody>
-    {data.problems.map(e=><tr key={e._id}><td><span className={`badge ${tone(e.type)}`}>{e.type}</span></td>
-     <td>{e.email||'—'}</td><td className="muted">{e.createdAt?.replace('T',' ').slice(0,19)}</td>
-     <td className="muted">{e.scope||e.classification||e.provider||'—'}</td></tr>)}
-   </tbody></table></div>
-  </div>}
+
 
   {Object.keys(data.byAccount||{}).length>0 && <div className="card luxe-card" style={{marginTop:16}}>
    <h2>Account performance</h2>
