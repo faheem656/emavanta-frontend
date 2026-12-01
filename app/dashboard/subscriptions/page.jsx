@@ -86,7 +86,7 @@ export default function Subscriptions() {
       <div className="billing-dates">
         <div><span>Started</span><strong>{dateLabel(sub?.startedAt)}</strong></div>
         <div><span>{isFree ? 'Plan end' : 'Term ends'}</span><strong>{isFree ? 'No expiry' : dateLabel(sub?.expiresAt)}</strong></div>
-        <div><span>Billing term</span><strong>{sub?.interval === 'annual' ? 'Annual' : sub?.interval === 'monthly' ? 'Monthly' : isFree ? 'Free' : '—'}</strong></div>
+        <div><span>Billing term</span><strong>{['annual','year','yearly'].includes(sub?.interval) ? 'Yearly' : isFree ? 'Free' : 'Monthly'}</strong></div>
         <div><span>Renewal</span><strong>No automatic renewal</strong></div>
       </div>
 
@@ -99,7 +99,7 @@ export default function Subscriptions() {
     {/* ── CYCLE USAGE vs ALLOWANCE ── */}
     <div className="grid" style={{ gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))', marginTop:18, alignItems:'start' }}>
       {[
-        { label:'Sends this cycle', value: usage?.used?.sends || 0, cap: limits.sends },
+        { label:'Sends this cycle', value: usage?.used?.sends || 0, cap: limits.sends, sub:'Content emails sent · verification checks are separate' },
         { label:'Contacts', value: usage?.used?.contacts || 0, cap: limits.contacts },
         { label:'Seats in use', value: usage?.used?.seats || 0, cap: limits.seats },
         { label:'Verification credits', value: v.packBalance || 0, cap: null,

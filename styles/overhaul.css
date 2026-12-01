@@ -145,3 +145,38 @@
 .delivery-issues summary {cursor:pointer;padding:4px 0;font-size:13px;}
 .delivery-issues > p {font-size:12px;line-height:1.6;margin:12px 0;}
 .delivery-issues summary:focus-visible {outline:3px solid #93b7ff;outline-offset:4px;}
+
+/* R50 — verification discovery and clear subscription details. */
+.verification-steps .card2 p {line-height:1.8;color:#64748b;}
+.verification-step {display:inline-grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#eef2ff;color:#4c3fd0;font-weight:750;}
+.verification-credit-banner {display:flex;align-items:center;gap:32px;justify-content:space-between;padding:36px;border:1px solid #dce3fa;border-radius:22px;background:linear-gradient(130deg,#f4f3ff,#f3faff);}
+.verification-credit-banner p {max-width:700px;line-height:1.8;color:#55647a;}.verification-credit-banner .btn{flex-shrink:0;}
+@media(max-width:760px){.verification-credit-banner{flex-direction:column;align-items:flex-start;padding:24px;}}
+
+/* R51 — template image upload, clear preview and compact advanced URL controls. */
+.template-image-upload {display:grid;gap:12px;margin-bottom:16px;min-width:0;}
+.template-image-drop {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:100%;min-height:154px;padding:20px 14px;border:2px dashed #cdd8ef;border-radius:14px;background:#f7f9ff;color:#334979;cursor:pointer;text-align:center;transition:background .15s,border-color .15s;}
+.template-image-drop:hover,.template-image-drop.is-dragging {background:#edf1ff;border-color:#7062d9;}
+.template-image-drop:focus-visible {outline:3px solid #a6baff;outline-offset:3px;}
+.template-image-drop:disabled {cursor:wait;opacity:.7;}
+.template-image-drop strong {font-size:14px;}.template-image-drop span,.template-image-drop small {font-size:12px;font-weight:400;color:#67758c;}
+.template-image-preview {position:relative;display:flex;align-items:center;justify-content:center;min-height:140px;max-height:240px;padding:12px;border:1px solid #e0e7f1;border-radius:12px;background:repeating-conic-gradient(#f4f6fa 0% 25%,white 0% 50%) 50% / 16px 16px;overflow:hidden;}
+.template-image-preview img {max-width:100%;max-height:210px;object-fit:contain;}
+.template-image-preview span {position:absolute;bottom:8px;left:8px;padding:4px 8px;border-radius:6px;background:#ffffffeb;font-size:10px;color:#475569;}
+.template-image-meta {margin:0;color:#167455;font-size:12px;overflow-wrap:anywhere;}
+.template-image-upload > small {line-height:1.6;font-size:11px;}
+.template-image-url {margin-bottom:16px;}.template-image-url summary,.template-code-image summary {cursor:pointer;font-size:12px;font-weight:650;color:#4c3fd0;padding:10px 0;}
+.template-image-url .field {margin-top:8px;}.template-code-image {padding:4px 14px 10px;border:1px solid #dde5f4;border-radius:12px;margin:10px 0;background:#fafbff;}
+.template-code-image > p {font-size:12px;line-height:1.6;}.template-code-image .template-image-upload {max-width:520px;}
+@media(max-width:620px){.template-image-drop{min-height:138px;}.template-code-image{padding:6px 10px;}}
+
+/* R52 — shared insertion controls stay available in both editing modes. */
+.template-insert-toolbar {padding:14px 18px;border-bottom:1px solid #e1e7f0;background:#fbfcff;display:grid;gap:8px;min-width:0;}
+.template-token-list {display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.template-token-list > strong {font-size:12px;color:#4b5872;margin-right:6px;}
+.template-insert-toolbar .template-code-image {margin:0;}
+.template-insert-toolbar > small {font-size:11px;line-height:1.6;}
+@media(max-width:620px){.template-insert-toolbar{padding:12px;}.template-token-list .chip{max-width:100%;overflow-wrap:anywhere;white-space:normal;}}
+
+.canvas-inline-text {display:block;width:100%;max-width:100%;box-sizing:border-box;border:1px solid transparent;background:transparent;border-radius:5px;box-shadow:none;padding:7px 4px;margin:0;font-family:inherit;resize:vertical;white-space:pre-wrap;min-height:2.8em;cursor:text;}
+.canvas-inline-text:hover {outline:1px dashed #c9d3e6;}.canvas-inline-text:focus {outline:2px solid #9487ed;outline-offset:2px;box-shadow:none;}

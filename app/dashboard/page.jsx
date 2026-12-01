@@ -20,7 +20,7 @@ export default function Overview(){
  const [activity,setActivity] = useState([]);
  const [vStats,setVStats] = useState(null);
  const refresher = useRef(null);
- const [refreshing,setRefreshing] = useState(false), [lastUpdated,setLastUpdated] = useState(null), [refreshError,setRefreshError] = useState('');
+ const [refreshing,setRefreshing] = useState(false);
  const [loading,setLoading] = useState(true);
 
  useEffect(() => {
@@ -39,8 +39,7 @@ export default function Overview(){
     if (results.every(r=>r.status==='rejected')) throw new Error('Dashboard could not be refreshed. Last available data is kept.');
     return results;
    },
-   onResult: results => { setLastUpdated(new Date());setRefreshError(results.some(r=>r.status==='rejected')?'Some sections could not refresh; last available data is kept.':''); },
-   onError: e => { setRefreshing(false);setLoading(false);setRefreshError(e.message); },
+   onError: e => { setRefreshing(false);setLoading(false); },
    isVisible: () => document.visibilityState !== 'hidden', isOnline: () => navigator.onLine !== false
   });
   refresher.current = controller;
@@ -91,8 +90,6 @@ export default function Overview(){
    actions={<><button className="btn secondary sm" disabled={refreshing} onClick={()=>refresher.current?.refresh()}>{refreshing?'Refreshing…':'Refresh dashboard'}</button><Link className="btn secondary sm" href="/dashboard/campaigns/new"><Icon name="plus" size={15}/> New campaign</Link>
     <Link className="btn sm" href="/dashboard/automation/new"><Icon name="bolt" size={15}/> Create automation</Link></>}/>
 
-  <div className="mini-row" style={{fontSize:12,color:'#64748b',marginBottom:12}}><span>Auto-refresh every 10 minutes · hidden/offline tabs skip requests. Delivered is an estimate, not a confirmed receipt.</span><span>{lastUpdated?`Updated: ${lastUpdated.toLocaleTimeString()}`:''}</span></div>
-  {refreshError && <div className="notice warn" role="status">{refreshError} Use Refresh dashboard to retry.</div>}
   <div className="kpi-grid">
    {kpis.map(k => <div className="card kpi-card" key={k.label}>
     <div className="mini-row"><div className="kpi-icon"><Icon name={k.icon}/></div>
@@ -209,7 +206,7 @@ export default function Overview(){
       <p className="muted" style={{fontSize:12,margin:'4px 0 0'}}>{alerts?.message||'Quota healthy — pacing keeps you in the safe zone.'}</p></div></div>
     <div className="divider"/>
     <div className="mini-row"><span className="muted" style={{fontSize:12}}>Refreshed</span>
-     <span className="badge">{lastUpdated?'10-minute refresh':'Loading'}</span></div>
+     <span className="badge">Recent</span></div>
     <div className="activity-mini">
      {activity.slice(0,4).map((a,i)=><div className="activity-row" key={i}>
       <span className="activity-dot"/><span style={{fontSize:12}}>{a.action}</span>

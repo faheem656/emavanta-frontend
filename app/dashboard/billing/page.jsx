@@ -303,8 +303,8 @@ export default function Billing() {
       : billingInterval === 'monthly'
         ? 'Monthly'
         : billingInterval === 'annual'
-          ? 'Annual'
-          : 'Not available';
+          ? 'Yearly'
+          : 'Monthly';
 
   const isFreePlan = sub?.plan === 'free';
 

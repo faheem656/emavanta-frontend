@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import ResilientNavLink from './ResilientNavLink';
 import { usePathname, useRouter } from 'next/navigation';
 import Icon from './Icon';
 import { get, getStrict, post } from '../lib/api';
@@ -176,11 +177,11 @@ function Inner({ children }) {
               <span>{group.label}</span>
               <Icon name="chevron" size={13} className={`nav-caret ${show ? 'open' : ''}`} />
             </button>}
-            {show && group.items.filter(([href]) => href !== '/dashboard/admin' || owner).map(([href, text, icon]) => <Link key={href} href={href} title={text}
+            {show && group.items.filter(([href]) => href !== '/dashboard/admin' || owner).map(([href, text, icon]) => <ResilientNavLink key={href} href={href} title={text}
               aria-current={isActivePath(href, path) ? 'page' : undefined}
               className={isActivePath(href, path) ? 'active' : ''}>
               <Icon name={icon} size={18} />{!collapsed && <span>{text}</span>}
-            </Link>)}
+            </ResilientNavLink>)}
           </div>;
         })}
       </nav>

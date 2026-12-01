@@ -177,11 +177,6 @@ export default function CampaignDetail(){
       : c.status === 'queued' ? <button className="btn ghost sm" onClick={pause}>Pause</button> : null}
    </div>}/>
 
-  <div className="mini-row" style={{marginTop:12,fontSize:12,color:'#64748b'}}>
-   <span>Auto-refresh: {refreshError?'backed off, up to 15 minutes':['queued','running','launching','scheduled'].includes(c.status)?'every 2 minutes':'every 5 minutes'} · paused while this tab is hidden or offline.</span>
-   <span>{lastUpdated?`Updated: ${lastUpdated.toLocaleTimeString()}`:''}</span>
-  </div>
-  {refreshError && <div className="notice warn" role="status">{refreshError} Last available data is kept. Use Refresh stats to retry.</div>}
   <div className="notice" style={{marginTop:12}}>
    Delivered is estimated as Sent − Bounced. It updates when delivery failures arrive; it is not an inbox-placement or confirmed-receipt count.
   </div>
@@ -332,7 +327,7 @@ export default function CampaignDetail(){
       <label>Window ends (24:00 = midnight)<input required pattern="([01][0-9]|2[0-3]):[0-5][0-9]|24:00" placeholder="18:00" value={pace.endTime} onChange={e=>editPace({endTime:e.target.value})}/></label>
       <div className="pace-days"><span>Sending days</span><div className="row" style={{flexWrap:'wrap',gap:6}}>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((day,i)=><button type="button" key={day} className={`chip ${pace.daysOfWeek.includes(i+1)?'chip-active':''}`} aria-pressed={pace.daysOfWeek.includes(i+1)} onClick={()=>editPace({daysOfWeek:pace.daysOfWeek.includes(i+1)?pace.daysOfWeek.filter(d=>d!==i+1):[...pace.daysOfWeek,i+1].sort((a,b)=>a-b)})}>{day}</button>)}</div></div>
      </fieldset>
-     <p className="muted">Daily limit is shared across this campaign’s mailboxes and resets at 00:00 UTC. Settings apply on the next worker tick; a sleeping worker may wait until its scheduled wake-up. Saving does not resume a paused campaign or cancel an email already in flight.</p>
+     <p className="muted">Daily limit is shared across this campaign’s mailboxes and resets at 00:00 UTC. Saved changes apply when sending next resumes; an existing scheduled wait may still finish first. Saving does not resume a paused campaign or cancel an email already in flight.</p>
      {paceError && <div className="notice danger" role="alert">{paceError}</div>}
      <div className="row"><button className="btn" disabled={paceBusy||!paceChanged}>{paceBusy?'Saving…':'Save pace'}</button><button type="button" className="btn secondary" disabled={paceBusy||!paceChanged} onClick={resetPace}>Cancel changes</button></div>
     </form>

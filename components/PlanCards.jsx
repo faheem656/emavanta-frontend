@@ -5,6 +5,7 @@ import { useToast } from './ToastProvider';
 import Icon from './Icon';
 import CheckoutPanel from './CheckoutPanel';
 import { FALLBACK_PAYLOAD, fmtLimit } from '../lib/plans';
+import { RETIRED_ADDON_CODES } from '../lib/shared/entitlements/definitions.js';
 
 /** One plain sentence per add-on, so the grid reads like a shop and not a schema. */
 const BENEFIT = {
@@ -103,12 +104,12 @@ export default function PlanCards({ compact = false, onChanged }) {
         <p className="muted" style={{ margin: '4px 0 0' }}>Raise one limit without changing your plan.</p></div>
         <Icon name="plus" size={16} /></div>
       <div className="addon-grid">
-        {Object.values(data.addons || {}).map(a => <div key={a.code} className="addon-card">
+        {Object.values(data.addons || {}).filter(a=>!RETIRED_ADDON_CODES.includes(a.code)).map(a => <div key={a.code} className="addon-card">
           <b>{a.label || a.code}</b>
           <span className="muted">{describe(a)}</span>
-          <div className="mini-row" style={{ marginTop: 6 }}><b>${a.price}/mo</b>
+          <div className="mini-row" style={{ marginTop: 6 }}><b>${a.price}{a.oneTime?' once':'/mo'}</b>
             <button className="btn ghost sm" onClick={() => setIntent({ kind: 'addon', code: a.code, quantity: 1,
-              amount: a.price, label: `${a.label || a.code} · $${a.price}/mo` })}>Buy</button></div>
+              amount: a.price, label: `${a.label || a.code} · $${a.price}${a.oneTime?' once':'/mo'}` })}>Buy</button></div>
         </div>)}
       </div>
     </div>

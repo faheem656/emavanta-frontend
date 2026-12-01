@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 const links = [
+  ['/features/verification', 'Verification'],
   ['/features/outreach', 'Outreach'], ['/features/campaigns', 'Campaigns'], ['/features/templates', 'Templates'],
   ['/features/deliverability', 'Deliverability'], ['/features/agency', 'Agency'], ['/pricing', 'Pricing'], ['/about', 'About'], ['/contact', 'Contact']
 ];

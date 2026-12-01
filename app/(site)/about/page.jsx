@@ -14,7 +14,7 @@ export default function About(){return <>
  <section className="hero2 container">
   <div className="badge ok">About Emavanta</div>
   <h1 style={{fontSize:50}}>Software for people who own their sending</h1>
-  <p className="lead">Emavanta started from a simple frustration: email tools either sell you their sending infrastructure or charge you per seat for software. We built the third option — an advanced engine for accounts you already control.</p>
+  <p className="lead">Emavanta started from a simple frustration: email tools either sell you their sending infrastructure or charge you per seat for software. We built the third option — one workspace to verify email lists, build campaigns and send through accounts you already control.</p>
   <div className="strip">{['Founded in Vilnius','User-owned sending','JS/JSX monorepo','Open documentation','Account security'].map(x=><span className="chip" key={x}>{x}</span>)}</div>
  </section>
 

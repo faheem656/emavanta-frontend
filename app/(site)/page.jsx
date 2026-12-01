@@ -17,6 +17,7 @@ const I = {
   shield: <><path d="M12 3.5 5 6.2v5.3c0 4 2.9 7.3 7 9 4.1-1.7 7-5 7-9V6.2Z" /><path d="m9.2 12 2 2 3.6-3.8" /></>,
 };
 const modules = [
+  ['shield', 'Email verification', 'Check selected contacts or whole lists before outreach. Clear saved results and separate, one-time verification credit packs.', '/features/verification'],
   ['target', 'Outreach engine', 'Connect your own SMTP sending account. Sequences, branching, warmup and reply detection in one place.', '/features/outreach'],
   ['mail', 'Campaigns', 'Account pools, rotation strategies, preflight checks and outbox-backed delivery with deterministic retries.', '/features/campaigns'],
   ['wave', 'Human-like cadence', 'You choose 30s, 1min or your own range. Jitter, working hours, timezone windows, daily caps and pause-on-reply.', '/features/deliverability'],
@@ -53,7 +54,7 @@ export default function Home() {
       <div className="hero-copy">
         <div className="hm-eyebrow"><span/> A MORE THOUGHTFUL WAY TO EMAIL</div>
         <h1>Better emails.<br/><span className="hm-hero-accent">Bigger impact.</span></h1>
-        <p className="lead">Bring your own mailbox. Build thoughtful campaigns, grow your audience and keep every conversation moving—in one beautiful workspace.</p>
+        <p className="lead">Verify your email lists, then send thoughtful campaigns from your own mailbox. Clear results, human-paced sending and every conversation—in one workspace.</p>
         <div className="row hero-actions">
           <Link className="btn btn-lg hm-main-cta" href="/signup">Start for free <span aria-hidden="true">↗</span></Link>
           <Link className="btn secondary btn-lg hm-alt-cta" href="/features">Explore the platform <span aria-hidden="true">→</span></Link>
@@ -63,11 +64,18 @@ export default function Home() {
       <div className="hero-art hm-art hm-premium-art" aria-label="Abstract illustration of an email envelope in orbit">
         <img src="/hero-email-redesign.webp" alt="" width="1568" height="981" fetchPriority="high" decoding="async" />
         <div className="hm-orbit-note"><span>✳</span><div><b>Made for meaningful connections</b><small>Your email, beautifully organized</small></div></div>
-        <div className="hm-art-caption"><span className="hm-art-icon">✦</span><div><strong>Everything in its place.</strong><small>Campaigns · Contacts · Automation</small></div></div>
+        <div className="hm-art-caption"><span className="hm-art-icon">✦</span><div><strong>Everything in its place.</strong><small>Verification · Campaigns · Automation</small></div></div>
         <div className="hm-art-tag"><span/> YOUR WORKSPACE, YOUR WAY</div>
       </div>
     </section>
-    <div className="container hm-trust-strip"><span>MADE FOR THOUGHTFUL OUTREACH</span><b>Campaigns</b><b>Automation</b><b>Hosted forms</b><b>Insights</b></div>
+    <div className="container hm-trust-strip"><span>MADE FOR THOUGHTFUL OUTREACH</span><b>Email verification</b><b>Campaigns</b><b>Automation</b><b>Hosted forms</b><b>Insights</b></div>
+
+    <section className="section container" style={{paddingTop:28,paddingBottom:28}}>
+      <div className="verification-credit-banner">
+        <div><div className="section-tag">EMAIL VERIFICATION, BUILT INTO YOUR WORKFLOW</div><h2>Better outreach starts with a clearer list.</h2><p>Verify individual contacts or whole lists. Review saved results, filter your audience and keep verification credits separate from actual email sends.</p><div className="row" style={{gap:8,flexWrap:'wrap'}}><span className="chip">Valid / Invalid / Catch-all</span><span className="chip">Unknown &amp; Error refunded</span><span className="chip">Credits never expire</span></div></div>
+        <Link className="btn secondary" href="/features/verification">Explore verification →</Link>
+      </div>
+    </section>
 
     {/* ---------------------------------------------------------------- */}
     {/* The point of difference                                          */}
@@ -233,7 +241,7 @@ export default function Home() {
     name.padEnd(12) + (`$${monthly}`).padEnd(12) + fmtLimit(limits.sends).padEnd(12) +
     fmtLimit(limits.contacts).padEnd(12) + (limits.seats < 0 ? '∞' : fmtLimit(limits.seats))),
   '',
-  ...['seats5', 'sends25k', 'contacts10k', 'clients5', 'mailbox5'].map(code => {
+  ...['seats5', 'sends25k', 'contacts10k', 'mailbox5'].map(code => {
     const addon = FALLBACK_ADDONS.find(a => a.code === code);
     return `${addon.label}  $${addon.price}/mo`;
   })

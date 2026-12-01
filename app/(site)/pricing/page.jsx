@@ -75,7 +75,7 @@ export default function Pricing(){
       <h2 className="section-title">Add-ons — raise one limit, not the whole plan</h2>
       <p className="section-sub">Need 5 more mailboxes or 25k more sends? Buy only that pack. Nothing is auto-charged unless you explicitly enable it and set your own cap.</p>
       <div className="cards3 addon-grid">
-        {Object.values(data.addons||{}).map(a=><div className="card2 addon" key={a.code}>
+        {Object.values(data.addons||{}).filter(a=>a.dimension!=='verification_credits').map(a=><div className="card2 addon" key={a.code}>
           <div className="mini-head">
             <h3>{a.code.replace(/([0-9]+)/,' $1').replace(/_/g,' ')}</h3>
             <span className="addon-price">${a.price}</span>
@@ -85,13 +85,12 @@ export default function Pricing(){
       </div>
     </section>
 
-    <section className="section container">
+    <section id="verification-credits" className="section container">
       <h2 className="section-title">Email verification credits</h2>
       <p className="section-sub">
-        Our own verification engine — syntax, disposable, typo, DNS/MX and a per-domain catch-all probe.
-        No resold APIs, and never a claim of “100% accurate”. <b>No plan includes any
-        verification credits</b> — they are bought separately as one-time packs that
-        <b> never expire</b>.
+        Verify selected contacts or entire lists before sending. Review clear saved results such as valid,
+        invalid, catch-all and full inbox. Verification uses separate one-time credit packs:
+        <b> no plan includes verification credits</b>, and purchased credits <b>never expire</b>.
       </p>
       <div className="cards3 addon-grid">
         {Object.values(data.addons||{}).filter(a=>a.dimension==='verification_credits').map(a=><div className="card2 addon" key={a.code}>
@@ -103,9 +102,9 @@ export default function Pricing(){
         </div>)}
       </div>
       <div className="strip" style={{marginTop:22}}>
-        <span className="chip">Every check costs 1 credit — no free re-checks</span>
+        <span className="chip">Definitive result: 1 credit per run</span>
         <span className="chip">“Unknown” results refunded automatically</span>
-        <span className="chip">Errors refunded · auto-retried free</span>
+        <span className="chip">Errors refunded automatically</span>
         <span className="chip">Credits never expire</span>
         <span className="chip">Bounce / unsubscribe / complaint protection always free</span>
         <span className="chip">Plans include none — verification is packs only</span>
@@ -136,7 +135,7 @@ export default function Pricing(){
         ['Can I change plans mid-cycle?','Upgrades apply immediately with proration; downgrades take effect at the end of the period. Your data stays available and becomes read-only before archival.'],
         ['Do you provide an email API or mailboxes?','No. We do not provide email-sending APIs, IPs or mailbox supply. You connect your own provider; our internal service only powers the dashboard.'],
         ['How do verification credits work?','Every check costs 1 credit, and no plan includes any — verification is bought separately as one-time packs that never expire. “Unknown” results are refunded automatically; bounce/complaint protection is always free.'],
-        ['Is verification 100% accurate?','No verifier can honestly promise that. We combine syntax, disposable/role/typo dictionaries, DNS MX checks and an SMTP catch-all probe — strong signal for blocking hard bounces — but mailbox-level existence is never guaranteed without contacting the server directly.'],
+        ['Is verification 100% accurate?','No verifier can honestly promise that. Verification reports the result returned for your requested address. It helps you review a list, but it cannot guarantee future delivery or inbox placement. A mailbox can change after a check.'],
         ['Do you offer GDPR compliance?','No compliance certification is marketed. The customer is the sender/controller and is responsible for their messages. We provide privacy and hygiene tooling, and a lawyer-reviewed Terms/DPA.']
       ]}/>
       <div className="footer-cta">

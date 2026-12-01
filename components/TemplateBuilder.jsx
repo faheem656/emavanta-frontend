@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { post, patch } from '../lib/api';
 import Icon from './Icon';
+import TemplateImageUpload from './TemplateImageUpload';
+import { keyedTemplate, blockKey, mergeTemplateSave, editorImageUrl, editorPreviewHtml } from '../lib/template-images.mjs';
+import { bookmark, fieldValue, insertText, insertUploadedImage, defaultHtmlPosition } from '../lib/editor-insertion.mjs';
 import { useToast } from './ToastProvider';
 import { notify } from '../lib/notify';
 import { blocksToHtml, DEFAULT_EMAIL_STYLES } from '../lib/shared/email-engine/template.js';
@@ -15,7 +18,7 @@ const PALETTE = [
   ['text', 'Text', 'code'],
   ['button', 'Button', 'bolt'],
   ['link', 'Link', 'chevron'],
-  ['image', 'Image', 'eye'],
+  ['image', 'Image / upload', 'eye'],
   ['card', 'Card / box', 'card'],
   ['columns', '2 columns', 'contacts'],
   ['divider', 'Divider', 'close'],
@@ -30,7 +33,7 @@ const DEFAULTS = {
   text: { content: 'Write your message. Tokens like {{first_name|there}} work here.', size: 15, color: '#334a67', lineHeight: 1.6 },
   button: { content: 'Book a call', href: 'https://example.com', background: '#1f4e94', color: '#ffffff', radius: 8, padding: 12, weight: 600, align: 'left' },
   link: { content: 'Read the full story', href: 'https://example.com', color: '#1f4e94', underline: true, size: 15 },
-  image: { href: '', alt: 'Product screenshot', width: 100, radius: 10, align: 'center' },
+  image: { href: '', alt: '', width: 100, radius: 10, align: 'center' },
   card: { content: 'A highlighted note for {{company|your team}}.', background: '#f5f8fd', borderColor: '#e3eaf4', borderWidth: 1, radius: 12, padding: 18, color: '#334a67' },
   columns: { content: 'Left column|||Right column', gap: 16, size: 15 },
   divider: { borderColor: '#e3eaf4', borderWidth: 1, padding: 18 },
@@ -103,10 +106,31 @@ const Segmented = ({ value, options, onChange }) => <div className="segmented sm
 
 export default function TemplateBuilder({ initial, onSaved, onBack, onStarted }) {
   const toast = useToast();
-  const [tpl, setTpl] = useState(initial || null);
+  const [tpl, setTpl] = useState(()=>keyedTemplate(initial));
   const [mode, setMode] = useState(initial?.mode || '');
+  const editorStateRef=useRef({tpl,mode});editorStateRef.current={tpl,mode};
   // What we last persisted — the auto-save effect diffs against this.
   const savedRef = useRef(initial || null);
+  const savingRef = useRef(null);
+  const cursorRef = useRef(null), fieldsRef = useRef(new Map()), pendingFocus = useRef(null);
+  const templateEpoch = useRef(0);
+  const [browserOrigin,setBrowserOrigin]=useState('');
+  useEffect(()=>setBrowserOrigin(window.location.origin),[]);
+  const fieldKey=target=>(target.field==='content'?`content:${target.blockId}`:target.field)+`:${target.surface||'settings'}`;
+  const bindField=target=>({
+    ref:node=>{const key=fieldKey(target);if(node)fieldsRef.current.set(key,node);else fieldsRef.current.delete(key);},
+    onFocus:e=>rememberCursor(e,target),onBlur:e=>rememberCursor(e,target),onSelect:e=>rememberCursor(e,target),
+    onClick:e=>rememberCursor(e,target),onKeyUp:e=>rememberCursor(e,target)
+  });
+  const rememberCursor=(event,target)=>{
+    const node=event.currentTarget;
+    cursorRef.current={...target,start:node.selectionStart??node.value.length,end:node.selectionEnd??node.value.length,value:node.value};
+  };
+  useEffect(()=>{
+    const target=pendingFocus.current;if(!target)return;
+    const node=fieldsRef.current.get(fieldKey(target));
+    if(node){pendingFocus.current=null;node.focus();node.setSelectionRange?.(target.start,target.end);cursorRef.current=target;}
+  },[tpl]);
   const [selected, setSelected] = useState(0);
   const [tab, setTab] = useState('content');
   const [result, setResult] = useState(null);
@@ -116,13 +140,15 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
   const [pageOpen, setPageOpen] = useState(false);
 
   useEffect(() => {
-    setTpl(initial || null); setMode(initial?.mode || ''); setSelected(0); setResult(null); setTab('content');
+    templateEpoch.current++;cursorRef.current=null;pendingFocus.current=null;
+    setTpl(keyedTemplate(initial)); setMode(initial?.mode || ''); setSelected(0); setResult(null); setTab('content');
     savedRef.current = initial || null;
   }, [initial?._id]);
 
   const start = choice => {
+    templateEpoch.current++;cursorRef.current=null;
     setTpl(choice === 'blocks'
-      ? { name: 'New template', subject: 'Hi {{first_name|there}}', mode: 'blocks', blocks: STARTER_BLOCKS(), styles: { ...DEFAULT_EMAIL_STYLES } }
+      ? { name: 'New template', subject: 'Hi {{first_name|there}}', mode: 'blocks', blocks: STARTER_BLOCKS().map(b=>({...b,id:blockKey()})), styles: { ...DEFAULT_EMAIL_STYLES } }
       : { name: 'New template', subject: 'Hi {{first_name|there}}', mode: 'code', blocks: [], html: STARTER_HTML, styles: { ...DEFAULT_EMAIL_STYLES } });
     setMode(choice);
     onStarted?.();
@@ -135,7 +161,7 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
   const active = blocks[selected];
 
   const addBlock = type => {
-    const block = { type, ...(DEFAULTS[type] || {}) };
+    const block = { id:blockKey(), type, ...(DEFAULTS[type] || {}) };
     const next = [...blocks];
     next.splice(selected + 1 || next.length, 0, block);
     setBlocks(next);
@@ -150,8 +176,56 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
     setBlocks(next); setSelected(j);
   };
   const duplicate = i => {
-    const next = [...blocks]; next.splice(i + 1, 0, { ...blocks[i] });
+    const next = [...blocks]; next.splice(i + 1, 0, { ...blocks[i], id:blockKey() });
     setBlocks(next); setSelected(i + 1);
+  };
+
+  const inlineText=(block,index,style)=>{
+    const target={field:'content',blockId:block.id,surface:'canvas'};
+    return <textarea {...bindField(target)} aria-label={`Canvas ${block.type} text`} className="canvas-inline-text"
+      rows={Math.max(2,Math.min(10,String(block.content||'').split('\n').length+Math.floor(String(block.content||'').length/65)))}
+      style={style} value={block.content||''}
+      onFocus={e=>{rememberCursor(e,target);setSelected(index);setTab('content');}}
+      onChange={e=>{const value=e.target.value;rememberCursor(e,target);setTpl(current=>({...current,blocks:current.blocks.map(b=>b.id===block.id?{...b,content:value}:b)}));}}/>;
+  };
+  const insertionTarget=(image=false)=>{
+    let target=cursorRef.current;
+    // Native selectionchange can arrive after a toolbar/file-picker event.
+    // Read the mounted field directly before capturing the upload bookmark.
+    const node=target&&fieldsRef.current.get(fieldKey(target));
+    if(node?.ownerDocument&&node.value===fieldValue(tpl,target))target={...target,value:node.value,start:node.selectionStart,end:node.selectionEnd};
+    if(mode==='code'){
+      if(target?.field==='content')target=null;
+      if(image&&target?.field!=='html')target=null;
+      if(!target)target={field:'html',start:defaultHtmlPosition(tpl?.html||''),end:defaultHtmlPosition(tpl?.html||'')};
+    }else{
+      if(target?.field==='html'||(target?.field==='content'&&target.blockId!==active?.id))target=null;
+      if(image&&target?.field==='subject')target=null;
+      if(!target&&active&&fieldValue(tpl,{field:'content',blockId:active.id})!==null){
+        const length=String(active.content||'').length;target={field:'content',blockId:active.id,start:length,end:length};
+      }
+      if(!target&&!image)target={field:'subject',start:(tpl.subject||'').length,end:(tpl.subject||'').length};
+    }
+    // Preserve the text snapshot captured with the actual cursor, so changes
+    // from typing during an upload can rebase rather than overwrite content.
+    const saved=bookmark(tpl,target);
+    return saved&&target?.value!==undefined?{...saved,value:target.value}:saved;
+  };
+  const insertToken=token=>{
+    const target=insertionTarget();if(!target)return;
+    const result=insertText(tpl,target,token);pendingFocus.current=result.focus;setTpl(result.template);
+  };
+  const beginImageInsertion=()=>({epoch:templateEpoch.current,mode,target:insertionTarget(true),afterId:active?.id});
+  const finishImageInsertion=(asset,context)=>{
+    const current=editorStateRef.current;
+    if(!context||context.epoch!==templateEpoch.current||context.mode!==current.mode||!current.tpl)return false;
+    const result=insertUploadedImage(current.tpl,context.target,asset,{afterId:context.afterId});
+    if(result.template===current.tpl)return false;
+    // Select the suffix after a split so typing can continue immediately after
+    // the image. With no text target, select the newly inserted image block.
+    const id=result.focus?.blockId||result.selectedId;
+    if(id){const index=result.template.blocks.findIndex(b=>b.id===id);if(index>=0)setSelected(index);}
+    pendingFocus.current=result.focus;setTab('content');setTpl(result.template);return true;
   };
 
   /* The canvas and the real email come from the same renderer. */
@@ -160,8 +234,8 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
     const html = (mode || 'blocks') === 'code'
       ? (tpl.html || '')
       : blocksToHtml(tpl.blocks || [], tpl.styles || {});
-    return fill(html);
-  }, [tpl, mode]);
+    return editorPreviewHtml(fill(html),browserOrigin);
+  }, [tpl, mode, browserOrigin]);
 
   const changeMode = next => {
     if (next === mode) return;
@@ -170,9 +244,10 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
       setTpl({ ...tpl, mode: 'code', html: blocksToHtml(tpl.blocks || [], tpl.styles || {}) });
     } else {
       if (!window.confirm('Keep this HTML as a single custom HTML block? Individual elements will not be editable as visual blocks.')) return;
-      setTpl({ ...tpl, mode: 'blocks', blocks: [{ type: 'raw_html', content: tpl.html || '' }] });
+      setTpl({ ...tpl, mode: 'blocks', blocks: [{ id:blockKey(), type: 'raw_html', content: tpl.html || '' }] });
       setSelected(0);
     }
+    templateEpoch.current++;cursorRef.current=null;pendingFocus.current=null;
     setMode(next);
   };
 
@@ -190,22 +265,24 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
 
   const persist = async ({ silent = false } = {}) => {
     if (!tpl) return null;
-    const payload = buildPayload();
-    const saved = tpl._id ? await patch(`/templates/${tpl._id}`, payload) : await post('/templates', payload);
-    const merged = { ...tpl, ...saved };
-    savedRef.current = merged;
-    setTpl(merged);
-    setMode(saved.mode || payload.mode);
-    setAutosavedAt(Date.now());
-    onSaved?.(saved);
-    if (silent) return saved;
-    setBusy('save');
-    try {
-      const check = await post(`/templates/${saved._id}/preflight`, { tokens: { first_name: 'Dana' } }).catch(() => null);
-      setResult({ check });
-      toast(check?.ok ? 'Saved — preflight passed' : check ? 'Saved — check the preflight notes' : 'Saved — preflight unavailable');
-    } finally { setBusy(''); }
-    return saved;
+    if (savingRef.current) return savingRef.current;
+    const snapshot=tpl, payload=buildPayload();
+    const task=(async()=>{
+      const saved=tpl._id?await patch(`/templates/${tpl._id}`,payload):await post('/templates',payload);
+      const merged={...snapshot,...saved};
+      savedRef.current=merged;
+      // Uploads/typing may finish while an older auto-save is in flight. Only
+      // replace that exact snapshot; keep newer edits for the next auto-save.
+      setTpl(current=>mergeTemplateSave(current,snapshot,saved));
+      setAutosavedAt(Date.now());onSaved?.(saved);
+      if(!silent){
+        const check=await post(`/templates/${saved._id}/preflight`,{tokens:{first_name:'Dana'}}).catch(()=>null);
+        setResult({check});toast(check?.ok?'Saved — preflight passed':check?'Saved — check the preflight notes':'Saved — preflight unavailable');
+      }
+      return saved;
+    })();
+    savingRef.current=task;
+    try{return await task;}finally{if(savingRef.current===task)savingRef.current=null;}
   };
 
   const save = async () => {
@@ -229,7 +306,7 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
     <button className="tpl-choice" onClick={() => start('blocks')}>
       <div className="tpl-choice-icon"><Icon name="contacts" size={22} /></div>
       <h3>Visual editor</h3>
-      <p className="muted">Build with blocks, typography, colours and spacing. Preview your email as you work.</p>
+      <p className="muted">Build with blocks, upload pictures and style your message. Preview your email as you work.</p>
       <span className="badge ok">Recommended</span>
     </button>
     <button className="tpl-choice" onClick={() => start('code')}>
@@ -247,7 +324,7 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
     <div className="tpl-header">
       {onBack && <button className="icon-btn" title="Back to library" onClick={onBack}><Icon name="chevron" size={15}/></button>}
       <input className="tpl-name" value={tpl.name || ''} onChange={e => setTpl({ ...tpl, name: e.target.value })} placeholder="Template name" />
-      <input className="tpl-subject" value={tpl.subject || ''} onChange={e => setTpl({ ...tpl, subject: e.target.value })} placeholder="Subject line with {{tokens}}" />
+      <input aria-label="Subject line" {...bindField({field:'subject'})} className="tpl-subject" value={tpl.subject || ''} onChange={e => {rememberCursor(e,{field:'subject'});setTpl({ ...tpl, subject: e.target.value });}} placeholder="Subject line with {{tokens}}" />
       <div className="segmented">
         <button className={(mode || 'blocks') === 'blocks' ? 'active' : ''} onClick={() => { changeMode('blocks'); }}>Visual</button>
         <button className={mode === 'code' ? 'active' : ''} onClick={() => { changeMode('code'); }}>Code</button>
@@ -257,6 +334,20 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
         {autosavedAt ? `Auto-saved ✓ ${new Date(autosavedAt).toLocaleTimeString()}` : 'Auto-save on'}
       </span>
       <button className="btn sm" onClick={save} disabled={busy === 'save'}>{busy === 'save' ? 'Saving…' : 'Save & preflight'}</button>
+    </div>
+
+    <div className="template-insert-toolbar">
+      <div className="template-token-list" role="group" aria-label="Insert personalization at cursor">
+        <strong>Insert at cursor</strong>
+        {TOKENS.map(t=><button type="button" key={t} className="chip tiny" title="Insert at the last text cursor or replace selection"
+          onMouseDown={e=>e.preventDefault()} onClick={()=>insertToken(t)}>{t}</button>)}
+      </div>
+      <details className="template-code-image"><summary>＋ Upload & insert image at cursor</summary>
+        <p className="muted">Click in your text or HTML first. The image is inserted there; selected text is replaced. In visual text blocks, content continues below the image. If no text cursor is set, the image is added after the selected block.</p>
+        <TemplateImageUpload key={`${initial?._id||'new'}:${mode}:insert`} insert onUploadStart={beginImageInsertion} onUploaded={finishImageInsertion}/>
+      </details>
+      <small className="muted">Select text to replace it, or place your cursor where you want to insert. Subject fields accept tokens, not pictures.</small>
+      {/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(browserOrigin)&&<small className="muted">Local development: localhost image URLs work on this computer only. Use a public HTTPS image origin before sending to real recipients.</small>}
     </div>
 
     <div className={`tpl-body ${showPreview ? 'with-preview' : ''} ${(mode || 'blocks') === 'code' ? 'code-mode' : ''}`}>
@@ -280,33 +371,26 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
             </select></div>
         </div>}
         <div className="divider" />
-        <div className="stat-label">Insert token</div>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          {TOKENS.slice(0, 3).map(t => <button key={t} className="chip tiny" title={`Add to subject`}
-            onClick={() => setTpl({ ...tpl, subject: `${tpl.subject || ''}${t}` })}>{t.replace(/[{}]/g, '')}</button>)}
-        </div>
-        <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>Click a token to append it to the subject line.</p>
+        <p className="muted" style={{fontSize:11}}>Click a text field, then use “Insert at cursor” above for personalization or pictures.</p>
       </aside>}
 
       <div className="tpl-canvas">
         {(mode || 'blocks') === 'blocks' ? <>
           <div className="canvas-bar">
-            <span className="canvas-label">Canvas · select a block to edit its settings</span>
+            <span className="canvas-label">Canvas · click text to type or place your cursor</span>
             <span className="muted" style={{ fontSize: 11.5 }}>{blocks.length} block{blocks.length === 1 ? '' : 's'}</span>
           </div>
           <div className="canvas-paper" style={{ maxWidth: styles.width || 640, background: styles.background || '#fff' }}>
             <div className="paper-subject" style={{ color: styles.subjectColor || '#12233a' }}>{fill(esc(tpl.subject)) || 'Your subject line'}</div>
-            {blocks.map((b, i) => <div key={i} className={`canvas-block ${selected === i ? 'active' : ''}`} onClick={() => { setSelected(i); setTab('content'); }}>
+            {blocks.map((b, i) => <div key={b.id||i} className={`canvas-block ${selected === i ? 'active' : ''}`} onClick={() => { setSelected(i); setTab('content'); }}>
               {selected === i && <div className="block-tools" onClick={e => e.stopPropagation()}>
                 <button onClick={() => move(i, -1)} title="Move up">↑</button>
                 <button onClick={() => move(i, 1)} title="Move down">↓</button>
                 <button onClick={() => duplicate(i)} title="Duplicate"><Icon name="copy" size={11} /></button>
                 <button onClick={() => remove(i)} title="Remove"><Icon name="close" size={11} /></button>
               </div>}
-              {b.type === 'heading' && <h2
-                style={{ textAlign: b.align, color: b.color, fontSize: b.size, fontWeight: b.weight, lineHeight: b.lineHeight, letterSpacing: b.letterSpacing, background: b.background }}>{fill(esc(b.content))}</h2>}
-              {b.type === 'text' && <p
-                style={{ textAlign: b.align, color: b.color, fontSize: b.size, fontWeight: b.weight, lineHeight: b.lineHeight, background: b.background, padding: b.padding, borderRadius: b.radius }}>{fill(esc(b.content))}</p>}
+              {b.type === 'heading' && inlineText(b,i,{textAlign:b.align,color:b.color,fontSize:b.size,fontWeight:b.weight,lineHeight:b.lineHeight,letterSpacing:b.letterSpacing,background:b.background})}
+              {b.type === 'text' && inlineText(b,i,{textAlign:b.align,color:b.color,fontSize:b.size,fontWeight:b.weight,lineHeight:b.lineHeight,background:b.background,padding:b.padding,borderRadius:b.radius})}
               {b.type === 'link' && <p style={{ textAlign: b.align }}>
                 <span className="canvas-link" style={{ color: b.color, textDecoration: b.underline === false ? 'none' : 'underline', fontSize: b.size }}>{fill(esc(b.content))}</span>
                 {b.href && <span className="muted" style={{ fontSize: 10.5, marginLeft: 6 }}>→ {b.href}</span>}</p>}
@@ -315,10 +399,9 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
                   <span>{fill(esc(b.content))}</span>
                 </span>{b.href && <span className="muted" style={{ fontSize: 10.5, marginLeft: 8 }}>→ {b.href}</span>}
               </p>}
-              {b.type === 'card' && <div className="canvas-card"
-                style={{ background: b.background, border: `${b.borderWidth ?? 1}px solid ${b.borderColor}`, borderRadius: b.radius, padding: b.padding, color: b.color, textAlign: b.align }}>{fill(esc(b.content))}</div>}
+              {b.type === 'card' && inlineText(b,i,{background:b.background,border:`${b.borderWidth??1}px solid ${b.borderColor}`,borderRadius:b.radius,padding:b.padding,color:b.color,textAlign:b.align})}
               {b.type === 'image' && <div className="canvas-img" style={{ textAlign: b.align || 'center' }}>
-                {b.href ? <img src={b.href} alt={b.alt || ''} style={{ width: `${b.width ?? 100}%`, borderRadius: b.radius }} /> : 'Set an image URL on the right →'}</div>}
+                {b.href ? <img src={editorImageUrl(b.href,browserOrigin)} alt={b.alt || ''} style={{ width: `${b.width ?? 100}%`, borderRadius: b.radius }} /> : 'Select this block, then upload an image or add a URL →'}</div>}
               {b.type === 'columns' && <div className="canvas-cols" style={{ gap: b.gap }}>
                 {String(b.content || '').split('|||').map((c, ci) => <div key={ci}>{fill(esc(c))}</div>)}
               </div>}
@@ -327,7 +410,7 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
               {b.type === 'unsubscribe' && <p style={{ fontSize: b.size || 12, color: b.color, textAlign: b.align }}>
                 <span className="canvas-link" style={{ color: b.color }}>{fill(esc(b.content || 'Unsubscribe'))}</span>
                 <span className="muted" style={{ fontSize: 10.5, marginLeft: 6 }}>(link added automatically)</span></p>}
-              {b.type === 'address' && <p className="muted" style={{ fontSize: b.size || 12, color: b.color, textAlign: b.align }}>{fill(esc(b.content))}</p>}
+              {b.type === 'address' && inlineText(b,i,{fontSize:b.size||12,color:b.color,textAlign:b.align})}
               {b.type === 'raw_html' && <pre className="canvas-raw">{b.content || '<div>Custom HTML</div>'}</pre>}
             </div>)}
             {!blocks.length && <div className="empty">Add your first block from the left palette.</div>}
@@ -336,15 +419,12 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
           <div className="canvas-bar">
             <span className="canvas-label">Custom HTML · full-size editor</span>
             <div className="row" style={{ gap: 6 }}>
-              <button className="btn ghost sm" onClick={() => setTpl({ ...tpl, html: `${tpl.html || ''}\n` })}>New line</button>
+              <button className="btn ghost sm" onMouseDown={e=>e.preventDefault()} onClick={()=>insertToken('\n')}>New line</button>
               <button className="btn ghost sm" onClick={() => changeMode('blocks')}><Icon name="contacts" size={14} /> Convert to visual</button>
             </div>
           </div>
-          <div className="code-toolbar">
-            {TOKENS.map(t => <button key={t} className="chip tiny" onClick={() => setTpl({ ...tpl, html: `${tpl.html || ''}${t}` })}>{t}</button>)}
-          </div>
-          <textarea className="editor code-editor" spellCheck={false} wrap="off" value={tpl.html || ''}
-            onChange={e => setTpl({ ...tpl, html: e.target.value })} placeholder="<!doctype html> …" />
+          <textarea aria-label="Email HTML" {...bindField({field:'html'})} className="editor code-editor" spellCheck={false} wrap="off" value={tpl.html || ''}
+            onChange={e => {rememberCursor(e,{field:'html'});setTpl({ ...tpl, html: e.target.value });}} placeholder="<!doctype html> …" />
           <div className="row" style={{ marginTop: 10, justifyContent: 'space-between' }}>
             <span className="muted" style={{ fontSize: 11.5 }}>{(tpl.html || '').length} characters · email clients may render CSS differently</span>
             <span className="muted" style={{ fontSize: 11.5 }}>Scripts, iframes and inline handlers are stripped on save.</span>
@@ -384,28 +464,31 @@ export default function TemplateBuilder({ initial, onSaved, onBack, onStarted })
         {tab === 'content' && <>
           {['heading', 'text', 'card', 'raw_html', 'address', 'unsubscribe'].includes(active.type) && <div className="field">
             <label>{active.type === 'raw_html' ? 'HTML' : 'Text'}</label>
-            <textarea rows={active.type === 'raw_html' ? 5 : 4} value={active.content || ''} onChange={e => update({ content: e.target.value })} />
+            <textarea aria-label="Block content" {...bindField({field:'content',blockId:active.id})} rows={active.type === 'raw_html' ? 5 : 4} value={active.content || ''} onChange={e => {rememberCursor(e,{field:'content',blockId:active.id});update({ content: e.target.value });}} />
             <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-              {TOKENS.map(t => <button key={t} className="chip tiny" onClick={() => update({ content: `${active.content || ''}${t}` })}>{t}</button>)}
+              {TOKENS.map(t => <button key={t} className="chip tiny" onMouseDown={e=>e.preventDefault()} onClick={()=>insertToken(t)}>{t}</button>)}
             </div>
           </div>}
           {['button', 'link'].includes(active.type) && <>
             <div className="field"><label>Label</label>
-              <input value={active.content || ''} onChange={e => update({ content: e.target.value })} /></div>
+              <input aria-label="Block label" {...bindField({field:'content',blockId:active.id})} value={active.content || ''} onChange={e => {rememberCursor(e,{field:'content',blockId:active.id});update({ content: e.target.value });}} /></div>
             <div className="field"><label>Link (https://…) </label>
               <input value={active.href || ''} onChange={e => update({ href: e.target.value })} placeholder="https://yourdomain.com/offer" />
               {active.href && <span className="muted" style={{ fontSize: 11 }}>Links are click-tracked automatically on send.</span>}</div>
           </>}
           {active.type === 'image' && <>
-            <div className="field"><label>Image URL</label>
-              <input value={active.href || ''} onChange={e => update({ href: e.target.value })} placeholder="https://cdn.example.com/hero.png" /></div>
+            <TemplateImageUpload key={active.id} value={active.href||''}
+              onUploaded={asset=>{const target=active.id;setTpl(current=>({...current,blocks:(current.blocks||[]).map(b=>b.id===target?{...b,href:asset.url}:b)}));}}
+              onRemove={()=>update({href:''})}/>
+            <details className="template-image-url"><summary>Or use an image URL</summary><div className="field"><label>Hosted image URL</label>
+              <input type="url" value={active.href || ''} onChange={e => update({ href: e.target.value })} placeholder="https://cdn.example.com/hero.png" /></div></details>
             <div className="field"><label>Alt text</label>
-              <input value={active.alt || ''} onChange={e => update({ alt: e.target.value })} placeholder="Describe the image" /></div>
+              <input maxLength={200} value={active.alt || ''} onChange={e => update({ alt: e.target.value })} placeholder="Describe the image" /></div>
             <div className="field"><label>Link (optional)</label>
               <input value={active.link || ''} onChange={e => update({ link: e.target.value })} placeholder="https://…" /></div>
           </>}
           {active.type === 'columns' && <div className="field"><label>Columns (separate with |||)</label>
-            <textarea rows={3} value={active.content || ''} onChange={e => update({ content: e.target.value })} /></div>}
+            <textarea aria-label="Column content" {...bindField({field:'content',blockId:active.id})} rows={3} value={active.content || ''} onChange={e => {rememberCursor(e,{field:'content',blockId:active.id});update({ content: e.target.value });}} /></div>}
           {active.type === 'spacer' && <RangeField label="Height" value={active.height || 24} min={4} max={160} suffix="px" onChange={v => update({ height: v })} />}
           {active.type === 'divider' && <RangeField label="Gap above/below" value={active.padding ?? 18} min={0} max={64} suffix="px" onChange={v => update({ padding: v })} />}
           {active.type === 'unsubscribe' && <div className="notice" style={{ fontSize: 12 }}>
