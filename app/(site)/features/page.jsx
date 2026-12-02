@@ -1,6 +1,7 @@
+import {pageMetadata} from '../../../lib/seo.mjs';
 import Link from 'next/link';
 import FeatureHero from '../../../components/FeatureHero';
-export const metadata = { title:'Email platform features — Emavanta', description:'Explore email campaigns, outreach, automation, templates and analytics for teams using their own sending accounts.', alternates:{canonical:'/features'} };
+export const metadata=pageMetadata({title:'Email Campaign, Verification & Outreach Features',description:'Explore list verification, SMTP campaigns, visual and HTML templates, automation and campaign analytics in one workspace.',path:'/features'});
 const features = [
   ['verification','Email verification','Check contacts or whole lists, review clear results and manage separate verification credits.'],
   ['campaigns','Campaigns','Plan and manage campaigns using your own sending accounts.'],

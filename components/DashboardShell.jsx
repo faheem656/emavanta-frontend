@@ -110,9 +110,12 @@ function Inner({ children }) {
     const closeOnEscape = event => { if (event.key === 'Escape') setMobileOpen(false); };
     const closeOnDesktop = event => { if (event.matches) setMobileOpen(false); };
     const desktop = window.matchMedia('(min-width: 901px)');
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', closeOnEscape);
     desktop.addEventListener?.('change', closeOnDesktop);
     return () => {
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', closeOnEscape);
       desktop.removeEventListener?.('change', closeOnDesktop);
     };
@@ -152,7 +155,7 @@ function Inner({ children }) {
   const initials = (me?.user?.name || me?.user?.email || 'EM').slice(0, 2).toUpperCase();
 
   return <div className={`shell ${collapsed ? 'side-collapsed' : ''}`}>
-    <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
+    <aside id="workspace-navigation" className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
       <div className="brand brand-row">
         <span className="logo-mark"><img src="/emavanta-mark.webp" alt="" /></span>
         {!collapsed && <img className="brand-wordmark" src="/emavanta-logo.webp" alt="Emavanta" />}
@@ -195,7 +198,7 @@ function Inner({ children }) {
     <main className="main">
       <div className="topbar">
         <div className="row">
-          <button className="icon-btn mobile-menu" onClick={() => setMobileOpen(v => !v)} aria-label="Toggle menu"><Icon name="contacts" size={18} /></button>
+          <button className="icon-btn mobile-menu" aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={() => setMobileOpen(v => !v)} aria-label="Toggle menu"><Icon name="contacts" size={18} /></button>
           <div className="topbar-search">
             <Icon name="search" size={16} />
             <input className="topbar-input" placeholder="Search campaigns, contacts, templates…" value={query}

@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { get, getStrict, post, patch, del } from '../../../../lib/api';
 import PageHead from '../../../../components/PageHead';
-import DashboardSkeleton from '../../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../../components/PageSkeleton';
 import Modal from '../../../../components/Modal';
 import Icon from '../../../../components/Icon';
 import { Bars } from '../../../../components/Charts';
 import { useToast } from '../../../../components/ToastProvider';
 import { notify } from '../../../../lib/notify';
 import { timezoneGroups, timezoneLabel } from '../../../../lib/timezones.mjs';
+import {startLivePolling,detailLiveDelay,mergeLiveCampaign} from '../../../../lib/live-polling.mjs';
 import { startCampaignPolling } from '../../../../lib/campaign-polling.mjs';
 
 const empty = { campaign: null, summary: {}, percentages: {}, timeline: {}, events: [], eventsTotal: 0, byAccount: {}, recipients: 0, paceActual: null };
@@ -34,23 +35,32 @@ export default function CampaignDetail(){
  const [data,setData] = useState(empty);
  const [busy,setBusy] = useState(false);
  const refreshRequest = useRef(null), campaignStatus = useRef('');
+ const routeId=useRef(id);routeId.current=id;
+ const liveState=useRef({id:null,value:null,at:0}),writeCompletedAt=useRef(0);
+ const [liveStale,setLiveStale]=useState(false);
  const [lastUpdated,setLastUpdated] = useState(null), [refreshError,setRefreshError] = useState('');
  const fetchSnapshot = () => {
   if (refreshRequest.current?.id === id) return refreshRequest.current.promise;
-  const request = {id};
+  const request = {id,startedAt:Date.now()};
   request.promise = Promise.allSettled([
    getStrict(`/campaigns/${encodeURIComponent(id)}/tracking?includeEvents=0`),
    getStrict(`/campaigns/${encodeURIComponent(id)}/progress`)
   ]).then(results=>{
    const failed=results.find(r=>r.status==='rejected');
    if(failed)throw failed.reason;
-   return results.map(r=>r.value);
+   const values=results.map(r=>r.value);values.startedAt=request.startedAt;values.campaignId=id;return values;
   }).finally(()=>{if(refreshRequest.current===request)refreshRequest.current=null;});
   refreshRequest.current=request;
   return request.promise;
  };
- const applySnapshot = ([tracking,progress]) => {
-  setData(tracking);setProg(progress);setLastUpdated(new Date());setRefreshError('');
+ const applySnapshot = snapshot => {
+  const [tracking,progress]=snapshot;
+  if(snapshot.campaignId!==routeId.current||snapshot.startedAt<writeCompletedAt.current)return;
+  const recent=liveState.current;
+  if(recent.id===id&&recent.at>snapshot.startedAt){
+   setData(mergeLiveCampaign(tracking,recent.value));setProg(recent.value.progress);
+  }else{setData(tracking);setProg(progress);}
+  setLastUpdated(new Date());setRefreshError('');
  };
  const [testOpen,setTestOpen] = useState(false);
  const [testEmail,setTestEmail] = useState('');
@@ -72,6 +82,7 @@ export default function CampaignDetail(){
    const {startTime,endTime,daysOfWeek,...rest}=pace;
    const r=await patch(`/campaigns/${encodeURIComponent(id)}/pacing`, {...rest,
     dailyCap:Number(pace.dailyCap),gapSeconds:Number(pace.gapSeconds),schedule:{startTime,endTime,daysOfWeek}});
+   writeCompletedAt.current=Date.now();
    setData(v=>({...v,campaign:{...v.campaign,sendMode:r.sendMode,sendPolicy:r.sendPolicy,gapSeconds:r.gapSeconds}}));
    paceDirty.current=false; setPaceChanged(false); toast(r.message || 'Sending pace saved');
   } catch(e) { setPaceError(e.message || 'Could not save sending pace.'); }
@@ -79,6 +90,7 @@ export default function CampaignDetail(){
  };
  const [senderAccounts,setSenderAccounts] = useState([]);
  const [senderSel,setSenderSel] = useState([]);
+ const senderDirty=useRef(false);
  const [sendersBusy,setSendersBusy] = useState(false);
  // First load only — the skeleton must not reappear on refresh/polling.
  const [loaded,setLoaded] = useState(false);
@@ -87,10 +99,10 @@ export default function CampaignDetail(){
   if (!id) return;
   setBusy(true);
   try { applySnapshot(await fetchSnapshot()); }
-  catch(e) { setRefreshError(e.message || 'Could not refresh campaign.'); }
-  finally { setBusy(false); setLoaded(true); }
+  catch(e) { if(routeId.current===id)setRefreshError(e.message || 'Could not refresh campaign.'); }
+  finally { if(routeId.current===id){setBusy(false); setLoaded(true);} }
  };
- useEffect(() => { load(); }, [id]);
+ useEffect(() => {setLoaded(false);setLiveStale(false);setData(empty);paceDirty.current=false;senderDirty.current=false;writeCompletedAt.current=0;liveState.current={id:null,value:null,at:0};load();}, [id]);
 
  // Mailbox picker for the mid-run "Sending from" card.
  useEffect(() => { get('/accounts').then(r => setSenderAccounts(Array.isArray(r) ? r : (r?.items || []))).catch(() => {}); }, []);
@@ -99,7 +111,7 @@ export default function CampaignDetail(){
  useEffect(() => {
   const c = data.campaign; if (!c) return;
   if (!paceDirty.current) setPace(paceFrom(c));
-  setSenderSel(c.accountPool || []);
+  if(!senderDirty.current)setSenderSel(c.accountPool || []);
  }, [data.campaign]);
 
 
@@ -119,21 +131,36 @@ export default function CampaignDetail(){
    isOnline: () => navigator.onLine !== false
   });
  }, [id, loaded]);
- const launch = async () => { if (!id) { toast('Campaign not found — reload the page','warn'); return; } try { const r = await post(`/campaigns/${encodeURIComponent(id)}/launch`,{confirm:true}); toast(r.message || `${r.queued||0} recipients queued`); load(); }
+ useEffect(()=>{
+  if(!id||!loaded)return;
+  const controller=startLivePolling({
+   task:async()=>{const startedAt=Date.now();const value=await getStrict(`/campaigns/${encodeURIComponent(id)}/live`,{retry:false,probe:false});return {value,startedAt};},
+   onResult:({value,startedAt})=>{
+    if(routeId.current!==id||value.campaign?._id!==id||startedAt<writeCompletedAt.current)return;
+    liveState.current={id,value,at:startedAt};campaignStatus.current=value.campaign.status;
+    setData(previous=>mergeLiveCampaign(previous,value));setProg(value.progress);setLastUpdated(new Date());setLiveStale(false);
+   },onError:()=>setLiveStale(true),
+   delay:()=>detailLiveDelay(campaignStatus.current),isVisible:()=>document.visibilityState!=='hidden',isOnline:()=>navigator.onLine!==false,
+   events:window,visibilityEvents:document,immediate:false
+  });
+  return ()=>controller.stop();
+ },[id,loaded]);
+ const launch = async () => { if (!id) { toast('Campaign not found — reload the page','warn'); return; } try { const r = await post(`/campaigns/${encodeURIComponent(id)}/launch`,{confirm:true}); writeCompletedAt.current=Date.now(); toast(r.message || `${r.queued||0} recipients queued`); load(); }
   catch(e){ notify(toast, e); } };
- const cancelSchedule = async () => { try { const r = await del(`/campaigns/${encodeURIComponent(id)}/schedule`); toast(r.message || 'Schedule cancelled'); load(); }
+ const cancelSchedule = async () => { try { const r = await del(`/campaigns/${encodeURIComponent(id)}/schedule`); writeCompletedAt.current=Date.now(); toast(r.message || 'Schedule cancelled'); load(); }
   catch(e){ notify(toast, e); } };
  const saveSenders = async () => {
   if (!senderSel.length) { toast('Pick at least one mailbox'); return; }
   setSendersBusy(true);
   try {
    const r = await patch(`/campaigns/${encodeURIComponent(id)}/senders`, { accountPool: senderSel });
+   writeCompletedAt.current=Date.now();senderDirty.current=false;
    toast(r?.message || 'Sender pool updated — next email uses the new mailboxes');
    load();
   } catch (e) { notify(toast, e); } finally { setSendersBusy(false); }
  };
 
- const pause = async () => { if (!id) return; try { await post(`/campaigns/${encodeURIComponent(id)}/pause`,{}); toast('Campaign paused'); load(); }
+ const pause = async () => { if (!id) return; try { await post(`/campaigns/${encodeURIComponent(id)}/pause`,{}); writeCompletedAt.current=Date.now(); toast('Campaign paused'); load(); }
   catch(e){ notify(toast, e); } };
  const runPreflight = async () => { if (!id) { toast('Campaign not found — reload the page','warn'); return; } try { setPreflight(await post(`/campaigns/${encodeURIComponent(id)}/preflight`,{})); }
   catch(e){ notify(toast, e); } };
@@ -163,7 +190,7 @@ export default function CampaignDetail(){
  ];
 
  // Data still arriving → show the skeleton, never a fake "No activity yet".
- if (!loaded) return <DashboardSkeleton variant="overview" />;
+ if (!loaded) return <PageSkeleton kind="campaign-detail" />;
 
  return <>
   <PageHead title={c.name || 'Campaign details'} subtitle={`${c.stream || 'campaign'} · ${c.status || 'loading'} · ${data.recipients||0} recipients`}
@@ -177,6 +204,7 @@ export default function CampaignDetail(){
       : c.status === 'queued' ? <button className="btn ghost sm" onClick={pause}>Pause</button> : null}
    </div>}/>
 
+  <div className="campaign-live-status" role="status"><span className={`badge ${liveStale?'warn':'ok'}`}>{liveStale?'Updates paused — retrying':'Live progress'}</span>{lastUpdated&&<small className="muted">Updated {lastUpdated.toLocaleTimeString()}</small>}</div>
   <div className="notice" style={{marginTop:12}}>
    Delivered is estimated as Sent − Bounced. It updates when delivery failures arrive; it is not an inbox-placement or confirmed-receipt count.
   </div>
@@ -350,7 +378,7 @@ export default function CampaignDetail(){
       <label key={a._id} className={`chip ${inPool?'chip-active':''}`} title={title}
        style={{cursor:selectable?'pointer':'not-allowed',opacity:selectable?1:.55}}>
        <input type="checkbox" style={{marginRight:6}} checked={inPool} disabled={!selectable}
-        onChange={()=>setSenderSel(s=>s.includes(a._id)?s.filter(x=>x!==a._id):[...s,a._id])}/>
+        onChange={()=>{senderDirty.current=true;setSenderSel(s=>s.includes(a._id)?s.filter(x=>x!==a._id):[...s,a._id]);}}/>
        {a.fromEmail}
        {a.status==='limited' && <span className="badge" style={{marginLeft:6}}>cooling down</span>}
        {blocked && <span className="badge badge-amber" style={{marginLeft:6}}>{a.status.replace(/_/g,' ')}</span>}

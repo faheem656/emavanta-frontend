@@ -1,9 +1,11 @@
+import StructuredData from '../../components/StructuredData';
+import {pageMetadata,softwareEntity} from '../../lib/seo.mjs';
 import Link from 'next/link';
 import FAQ from '../../components/FAQ';
 import Reveal from '../../components/Reveal';
 import { FALLBACK_PLANS, FALLBACK_ADDONS, fmtLimit } from '../../lib/plans';
 
-export const metadata = { alternates: { canonical: '/' } };
+export const metadata=pageMetadata({title:'Email Verification & SMTP Campaign Software — Emavanta',path:'/'});
 
 const I = {
   target: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.2" /></>,
@@ -47,6 +49,8 @@ const audiences = [
 
 export default function Home() {
   return <>
+    <StructuredData data={softwareEntity()}/>
+
     {/* ---------------------------------------------------------------- */}
     {/* Hero                                                             */}
     {/* ---------------------------------------------------------------- */}
@@ -335,5 +339,6 @@ export default function Home() {
         ['Do the hosted forms work on my own website?', 'Yes — that is what they are for. Each form has a hosted page, an iframe snippet and a plain HTML snippet that posts to your workspace from any domain.']
       ]} />
     </section>
+    <section className="section container search-answer-section"><div className="section-tag">YOUR WORKFLOW, CLEARLY DEFINED</div><h2>Email verification and campaigns with your own SMTP accounts</h2><p>Emavanta is email campaign software for teams who control their sending accounts. Check individual contacts or whole lists, build personalized templates with image uploads, and manage campaign pacing. Verification credits stay separate from content sends; delivery is reported as an estimate, not an inbox guarantee.</p><div className="row"><Link className="chip" href="/guides/smtp-email-campaigns">How SMTP campaigns work →</Link><Link className="chip" href="/guides/email-verification-vs-bounce-tracking">Verification vs. bounce tracking →</Link><Link className="chip" href="/guides/email-campaign-metrics">Understand campaign metrics →</Link></div></section>
   </>;
 }

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 const cols = [
   ['Product',[['/features/verification','Email verification'],['/features/outreach','Cold outreach'],['/features/campaigns','Campaigns'],['/features/templates','Templates'],['/features/automation','Automation'],['/features/analytics','Analytics'],['/features/deliverability','Deliverability'],['/pricing','Pricing']]],
-  ['Company',[['/about','About us'],['/status','System status'],['/changelog','Changelog'],['/contact','Contact'],['/signup','Get started']]],
+  ['Company',[['/guides','Email guides'],['/about','About us'],['/status','System status'],['/changelog','Changelog'],['/contact','Contact'],['/signup','Get started']]],
   ['Legal',[['/legal/privacy','Privacy'],['/legal/terms','Terms'],['/legal/cookies','Cookies']]]
 ];
 export default function MarketingFooter(){

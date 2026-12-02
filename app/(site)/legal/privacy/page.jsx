@@ -1,5 +1,6 @@
+import {pageMetadata} from '../../../../lib/seo.mjs';
 import Link from 'next/link';
-export const metadata={description: 'Read the Emavanta privacy policy.', alternates: { canonical: '/legal/privacy' }, title:'Privacy Policy — Emavanta'};
+export const metadata=pageMetadata({title:'Privacy Policy',description:'Read how Emavanta describes its handling of account, contact and campaign data.',path:'/legal/privacy'});
 export default function Privacy(){return <>
  <section className="hero2 container"><div className="badge">Legal</div><h1 style={{fontSize:46}}>Privacy Policy</h1>
   <p className="lead">Plain-language summary of how Emavanta handles data. Final wording should be reviewed by counsel before production launch.</p></section>

@@ -1,5 +1,6 @@
+import {pageMetadata} from '../../../../lib/seo.mjs';
 import FeaturePage from '../../../../components/FeaturePage';
-export const metadata={description: 'Organize email automation and contact workflows with Emavanta.', alternates: { canonical: '/features/automation' }, title:'Automation — Emavanta'};
+export const metadata=pageMetadata({title:'Email Automation & Follow-up Workflows',description:'Build contact workflows with triggers, conditions, delays and email actions. Organize follow-ups alongside templates, campaigns and contact lists.',path:'/features/automation'});
 export default function Page(){return <FeaturePage related={[['/features/campaigns','Campaigns','Launch the first email.'],['/features/outreach','Outreach','Human-paced sending.'],['/features/analytics','Analytics','See what each step produced.']]} eyebrow="Automation" title="Workflows with memory" lead="Triggers, conditions, delays and actions — backed by a Mongo scheduled-jobs poller for long horizons and MongoDB queue for immediate work."
  chips={['Workflow builder','Conditions','Delays','Scheduled poller','Webhooks out','Cron']}
  sections={[

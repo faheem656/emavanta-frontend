@@ -1,0 +1,92 @@
+/* R57: shared responsive behavior, including dialogs portalled outside .main.
+   Preserve native table semantics; wide data stays in its own scroll container. */
+.session-screen { min-height:100svh; }
+.session-card { min-width:0; }
+.session-card p { color:#60738f; }
+.session-bottom { color:#657994; gap:10px; flex-wrap:wrap; }
+.session-eyebrow { color:#536e95; }
+.shell .sidebar { flex-shrink:0; height:100dvh; }
+.main > *, .modal-body > *, .slide-body > * { min-width:0; }
+.page-head { flex-wrap:wrap; }
+input, select, textarea { max-width:100%; min-width:0; }
+img, video { max-width:100%; }
+.modal { max-height:calc(100dvh - 40px); }
+.modal-body, .slide-body { min-height:0; overflow-wrap:anywhere; }
+.modal .grid > *, .slide-panel .grid > * { min-width:0; }
+.modal .topbar { align-items:flex-start; }
+.modal .topbar > .icon-btn, .slide-head > .icon-btn { flex-shrink:0; }
+.modal-footer, .slide-foot { padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+.tabs { max-width:100%; overflow-x:auto; }
+.tabs > button { flex-shrink:0; white-space:nowrap; }
+.toast-wrap { max-width:calc(100vw - 32px); }
+.toast { overflow-wrap:anywhere; }
+.table-card, .table-wrap, .kanban { max-width:100%; overscroll-behavior-x:contain; }
+.user-pop { max-width:calc(100vw - 28px); overflow-wrap:anywhere; }
+@media (max-width:1100px) and (min-width:901px) {
+  .main .grid[style*="grid-template-columns"] { grid-template-columns:minmax(0,1fr)!important; }
+}
+@media (max-width:900px) {
+  .shell .sidebar { max-width:calc(100vw - 32px); padding-bottom:max(18px,env(safe-area-inset-bottom)); }
+  .shell .nav { max-height:none; min-height:0; overscroll-behavior:contain; }
+}
+@media (max-width:760px) {
+  /* These forms live in body portals, so .main rules cannot reach them. */
+  .modal .grid, .slide-panel .grid { grid-template-columns:minmax(0,1fr)!important; }
+  .modal-backdrop { padding:12px; }
+  .modal { max-height:calc(100dvh - 24px); }
+  .slide-panel { height:100dvh; max-height:100dvh; }
+  .modal-footer > .btn, .slide-foot .btn { flex:1 1 auto; }
+  .modal .row, .slide-panel .row { max-width:100%; }
+  .shell .main > .topbar:first-child { position:relative; align-items:center; }
+  .shell .main > .topbar:first-child > .row:first-child { flex:1 1 190px; }
+  .shell .main > .topbar:first-child .topbar-search { flex:1; }
+  .search-pop { left:0; right:auto; width:min(100%,360px); max-height:60dvh; overflow:auto; }
+  .main .banner { flex-wrap:wrap; }
+  .main .banner > div { min-width:0; flex-basis:180px; }
+  .main .banner .btn { white-space:normal; }
+  .chart-legend { flex-wrap:wrap; gap:8px 14px; }
+  .tpl-header .row { flex-wrap:wrap; }
+  .template-filters { max-width:100%; overflow-x:auto; }
+  .hf-card { padding:24px 18px; }
+}
+@media (max-width:420px) {
+  .session-screen { padding:16px; }
+  .session-card { padding:28px 20px 22px; border-radius:21px; }
+  .session-illustration { height:140px; margin-top:12px; }
+  .session-card h1 { font-size:21px; }
+  .session-eyebrow { font-size:9px; }
+  .modal.card { padding:14px; }
+  .modal .topbar h2 { overflow-wrap:anywhere; }
+  .oauth-grid { grid-template-columns:minmax(0,1fr); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .shell .sidebar, .slide-panel, .slide-backdrop { transition:none; }
+}
+/* Shrink intrinsic flex/grid content instead of hiding off-screen controls. */
+.main:not(:has(.automation-builder-contained)) { overflow-x:visible; }
+.campaign-editor-grid { min-width:0; }
+.campaign-editor-grid > *, .automation-list-copy, .node-body { min-width:0; }
+.node-body select, .node-body input { width:100%; min-width:0; text-overflow:ellipsis; }
+.wizard-add { max-width:100%; flex-wrap:wrap; }
+.wf-node, .wizard-node, .wf-branch { max-width:100%; }
+.wizard-node .node-body { overflow-wrap:anywhere; }
+@media(max-width:520px) {
+  .wizard-add { gap:6px; }
+  .wizard-add > button { flex:1 1 100px; }
+  .wizard-node { flex-wrap:wrap; gap:8px; }
+  .wizard-node > .row { margin-left:auto; }
+  .campaign-editor-two { min-width:0; }
+}
+.automation-list-copy { max-width:100%; flex:1 1 0; }
+@media(max-width:760px) {
+  /* On phones, let the workflow and settings follow normal document flow.
+     A fixed-height split pane otherwise leaves the canvas with zero height. */
+  .main:has(.automation-builder-contained) { height:auto; min-height:100dvh; overflow:visible; }
+  .automation-builder-contained { flex:none; overflow:visible; }
+  .automation-builder-contained > .wizard-shell { flex:none; overflow:visible; grid-template-rows:auto auto; }
+  .automation-builder-contained .wizard-canvas { min-height:420px; overflow:visible; }
+  .automation-builder-contained .wizard-panel { min-height:240px; overflow:visible; }
+}
+@media(max-width:360px) {
+  .wizard-topbar > .row:first-child, .wizard-topbar > .row:last-child { flex:0 1 auto; }
+}

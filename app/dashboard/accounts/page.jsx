@@ -2,13 +2,13 @@
 import { useEffect, useState } from 'react';
 import AccountConnector from '../../../components/AccountConnector';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
 export default function Accounts(){
  const [health,setHealth]=useState(null);
  const [loaded,setLoaded]=useState(false);
  useEffect(()=>{import('../../../lib/api').then(m=>m.get('/deliverability/health').then(setHealth).catch(()=>{})).finally(()=>setLoaded(true));},[]);
- if(!loaded) return <DashboardSkeleton variant="cards" />;
+ if(!loaded) return <PageSkeleton kind="accounts" />;
  return <><PageHead title="Mail accounts" subtitle="Connect through SMTP or ESP API — every mailbox must pass a live event-tracking test (Webhook · IMAP · POP3 · Mail API) before it is added"
   actions={<span className="badge ok">{health?.accounts||'—'} active</span>}/>
   <AccountConnector/>

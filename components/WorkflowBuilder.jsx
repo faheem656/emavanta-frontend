@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { get, post, patch } from '../lib/api';
 import Icon from './Icon';
-import DashboardSkeleton from './DashboardSkeleton';
+import PageSkeleton from './PageSkeleton';
 import SlideOver from './SlideOver';
 import TemplateBuilder from './TemplateBuilder';
 import { useToast } from './ToastProvider';
@@ -157,7 +157,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
     total: steps.reduce((n, s) => n + (s.type === 'delay' ? toMinutes(s.value, s.unit) : 0), 0)
   }), [steps]);
 
-  if (!(readyResources && readySequence)) return <DashboardSkeleton variant="overview" />;
+  if (!(readyResources && readySequence)) return <PageSkeleton kind="workflow-editor" />;
 
   return <div className={contained ? 'automation-builder-contained' : 'workflow-builder-full'}>
     <div className="wizard-topbar">

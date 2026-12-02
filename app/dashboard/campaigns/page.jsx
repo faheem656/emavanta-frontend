@@ -8,7 +8,7 @@ import Modal from '../../../components/Modal';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { notify } from '../../../lib/notify';
-import { TableSkeleton } from '../../../components/DashboardSkeleton';
+import { CampaignTableSkeleton } from '../../../components/SectionSkeletons';
 
 const arr = v => Array.isArray(v) ? v : (v?.items || []);
 const cadence = c => {
@@ -132,7 +132,7 @@ export default function Campaigns(){
      <button className="btn ghost sm" onClick={load} title="Refresh"><Icon name="refresh" size={15}/></button>
     </div>
    </div>
-   {loading ? <TableSkeleton rows={6} columns={7} /> : <table className="campaign-table"><thead><tr>
+   {loading ? <CampaignTableSkeleton/> : <table className="campaign-table"><thead><tr>
     <th>Campaign</th><th>Stream</th><th>Status</th><th>Progress</th><th>Cadence</th><th>Accounts</th><th>Actions</th>
    </tr></thead><tbody>
     {visible.map(c=>{ const total=(c.stats?.sent||0)+(c.stats?.queued||0);

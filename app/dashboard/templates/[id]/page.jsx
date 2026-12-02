@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { get } from '../../../../lib/api';
 import PageHead from '../../../../components/PageHead';
 import TemplateBuilder from '../../../../components/TemplateBuilder';
-import DashboardSkeleton from '../../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../../components/PageSkeleton';
 
 /** Dedicated edit page — one template, one URL, refresh-safe. */
 export default function EditTemplate(){
@@ -17,7 +17,7 @@ export default function EditTemplate(){
   get(`/templates/${encodeURIComponent(id)}`).then(r=>{ if (r && !Array.isArray(r)) setTpl(r); })
    .catch(()=>{}).finally(()=>setLoaded(true));
  },[id]);
- if (!loaded) return <DashboardSkeleton variant="overview" />;
+ if (!loaded) return <PageSkeleton kind="template-editor" />;
  if (!tpl) return <>
   <PageHead title="Template not found" subtitle="It may have been deleted."
    actions={<button className="btn secondary sm" onClick={()=>router.push('/dashboard/templates')}>Back to library</button>}/>

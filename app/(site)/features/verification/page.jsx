@@ -1,11 +1,8 @@
+import {pageMetadata} from '../../../../lib/seo.mjs';
 import Link from 'next/link';
 import FeatureHero from '../../../../components/FeatureHero';
 import FAQ from '../../../../components/FAQ';
-export const metadata = {
- title:'Email verification for contacts & lists — Emavanta',
- description:'Verify selected contacts or whole lists before outreach. Review clear verification results, filter your contacts and manage one-time credit packs.',
- alternates:{canonical:'/features/verification'}
-};
+export const metadata=pageMetadata({title:'Bulk Email Verification & Email List Checking',description:'Verify individual contacts or whole email lists. Review saved results and use separate one-time verification credits before launching campaigns.',path:'/features/verification'});
 const steps=[
  ['01','Choose your audience','Select individual contacts or the lists you want to check. Importing a list does not automatically buy verification checks.'],
  ['02','Run verification','Start a check when you are ready. Emavanta saves the result returned for each requested email address.'],

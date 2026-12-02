@@ -1,5 +1,6 @@
+import {pageMetadata} from '../../../../lib/seo.mjs';
 import Link from 'next/link';
-export const metadata={description: 'Read the Emavanta terms of service.', alternates: { canonical: '/legal/terms' }, title:'Terms of Service — Emavanta'};
+export const metadata=pageMetadata({title:'Terms of Service',description:'Read the terms governing use of Emavanta email campaign and verification software.',path:'/legal/terms'});
 export default function Terms(){return <>
  <section className="hero2 container"><div className="badge">Legal</div><h1 style={{fontSize:46}}>Terms of Service</h1>
   <p className="lead">The rules for using Emavanta. Final wording should be reviewed by counsel before production launch.</p></section>

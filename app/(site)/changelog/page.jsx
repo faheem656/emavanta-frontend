@@ -1,5 +1,6 @@
+import {pageMetadata} from '../../../lib/seo.mjs';
 import Link from 'next/link';
-export const metadata={description: 'See product updates and changes to the Emavanta platform.', alternates: { canonical: '/changelog' }, title:'Changelog — Emavanta'};
+export const metadata=pageMetadata({title:'Product Updates & Changelog',description:'Review Emavanta product updates and changes to campaign, verification and workspace features.',path:'/changelog'});
 const releases=[
  ['0.3.0','2026-11-19','Emavanta branding',['New logo and light-theme identity across site and dashboard','emavanta.com used for product links and support addresses','Pricing now renders instantly from a shared, offline-safe catalogue','Premium page layouts, comparison table and real product content across all public pages']],
  ['0.2.0','2026-11-19','Advanced platform',['Transactional outbox and checkpointed 25–250 recipient batches','Tenant-scoped rate limiting with critical/bulk/outreach lanes','Rotating sessions, authenticator-based 2FA, envelope encryption and audit-chain verification','Deliverability toolkit, CSV import, personalization registry, SLOs and runbooks']],

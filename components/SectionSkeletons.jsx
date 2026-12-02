@@ -1,0 +1,9 @@
+import {Bone,SkeletonTable} from './PageSkeleton';
+const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
+function Status({label,children}){return <div role="status" aria-label={`Loading ${label}`} aria-busy="true" className="ps-root"><span className="ps-sr-only">Loading {label}…</span><div aria-hidden="true">{children}</div></div>;}
+export function TemplateCardsSkeleton(){return <Status label="template previews"><div className="ps-grid ps-grid-3">{repeat(6,i=><div className="ps-panel" key={i}><Bone h={190}/><Bone w="70%" h={18}/><Bone w="88%" h={10}/><Bone w="55%" h={9}/><div className="ps-row"><Bone w="60%" h={34}/><Bone w={30} h={30}/><Bone w={30} h={30}/></div></div>)}</div></Status>;}
+export function AutomationRowsSkeleton(){return <Status label="automation workflows"><div className="ps-stack">{repeat(5,i=><div className="ps-panel" key={i}><div className="ps-row"><Bone w="36%" h={18}/><Bone w={72} h={25}/></div><div className="ps-row"><Bone w="18%" h={32}/><Bone w="21%" h={32}/><Bone w="18%" h={32}/><Bone w={90} h={32}/></div><Bone w="65%" h={9}/></div>)}</div></Status>;}
+export function FormRowsSkeleton(){return <Status label="saved forms"><div className="ps-stack">{repeat(4,i=><div className="ps-panel" key={i}><div className="ps-row"><Bone w="65%" h={15}/><Bone w={40} h={20}/></div><Bone w="80%" h={9}/><div className="ps-row"><Bone w={70} h={25}/><Bone w={70} h={25}/></div></div>)}</div></Status>;}
+export function FormStarterSkeleton(){return <Status label="form starters"><div className="ps-grid ps-grid-2">{repeat(4,i=><div className="ps-panel" key={i}><div className="ps-stack" style={{padding:18,background:'#f7f9fd'}}><Bone w="64%" h={14}/><Bone h={27}/><Bone h={27}/><Bone w="50%" h={27}/></div><Bone w="70%" h={15}/><Bone w="93%" h={9}/><Bone w={100} h={32}/></div>)}</div></Status>;}
+
+export function CampaignTableSkeleton(){return <Status label="campaign rows"><SkeletonTable rows={6} columns={7}/></Status>;}

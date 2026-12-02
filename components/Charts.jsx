@@ -73,12 +73,13 @@ export function Sparkline({ values = [], color = '#2563eb' }) {
 }
 
 export function Donut({ segments = [], size = 168, label = 'TOTAL' }) {
-  const total = segments.reduce((s, x) => s + x.value, 0) || 1;
+  const total = segments.reduce((s, x) => s + x.value, 0);
+  const denominator=total||1;
   let acc = 0; const r = 56, c = 2 * Math.PI * r;
   return <svg width={size} height={size} viewBox="0 0 150 150">
     <circle cx="75" cy="75" r={r} fill="none" stroke="#eef2f8" strokeWidth="16" />
     {segments.map((s, i) => {
-      const len = (s.value / total) * c;
+      const len = (s.value / denominator) * c;
       const el = <circle key={i} cx="75" cy="75" r={r} fill="none" stroke={s.color} strokeWidth="16"
         strokeLinecap="butt" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-acc} transform="rotate(-90 75 75)" />;
       acc += len; return el;

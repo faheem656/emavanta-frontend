@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { get, post, patch, del } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Modal from '../../../components/Modal';
 import QrCode from '../../../components/QrCode';
 import Icon from '../../../components/Icon';
@@ -84,7 +84,7 @@ export default function Settings(){
  };
 
  const pending = deletion?.status === 'pending_deletion';
- if (!loaded) return <DashboardSkeleton variant="cards" />;
+ if (!loaded) return <PageSkeleton kind="settings" />;
  return <>
   <PageHead title="Settings" subtitle="Authenticator, workspace controls and data ownership"/>
 

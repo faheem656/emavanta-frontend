@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { get, post } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { notify } from '../../../lib/notify';
@@ -11,7 +11,7 @@ export default function Consent(){
  const [loaded,setLoaded]=useState(false);
  const load=()=>get('/consent').then(setItems).catch(()=>{}).finally(()=>setLoaded(true)); useEffect(() => { load(); }, []);
  const add=async()=>{try{await post('/consent',form);toast('Consent recorded');load();}catch(e){notify(toast, e);}};
- if (!loaded) return <DashboardSkeleton variant="table" rows={5} columns={5} />;
+ if (!loaded) return <PageSkeleton kind="consent" />;
  return <>
   <PageHead title="Consent evidence" subtitle="Who opted in, when, from where, and under which text version"/>
   <div className="card"><div className="row"><input placeholder="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/>

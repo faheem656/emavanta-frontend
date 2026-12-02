@@ -7,7 +7,7 @@ import Modal from '../../../components/Modal';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { notify } from '../../../lib/notify';
-import { ListSkeleton } from '../../../components/DashboardSkeleton';
+import { AutomationRowsSkeleton } from '../../../components/SectionSkeletons';
 
 const arr = value => Array.isArray(value) ? value : [];
 const humanize = value => String(value || 'manual').replace(/_/g, ' ').replace(/^\w/, character => character.toUpperCase());
@@ -106,7 +106,7 @@ export default function Automation(){
    <label className="automation-search"><Icon name="search" size={15}/><input aria-label="Search automations" placeholder="Search workflows…" value={query} onChange={event=>setQuery(event.target.value)}/></label>
   </div>
 
-  {loading ? <ListSkeleton count={6}/> : rows.length === 0 ? <div className="card luxe-card automation-list-empty">
+  {loading ? <AutomationRowsSkeleton/> : rows.length === 0 ? <div className="card luxe-card automation-list-empty">
    <span className="automation-empty-icon"><Icon name="refresh" size={19}/></span>
    <b>No automations yet</b>
    <p className="muted">Create a welcome series, follow-up, or re-engagement workflow. Drafts stay paused until you review and activate them.</p>

@@ -7,7 +7,7 @@ import PageHead from './PageHead';
 import Icon from './Icon';
 import { useToast } from './ToastProvider';
 import { notify } from '../lib/notify';
-import { CardGridSkeleton } from './DashboardSkeleton';
+import PageSkeleton from './PageSkeleton';
 
 const arr = value => Array.isArray(value) ? value : (value?.items || []);
 const ROTATIONS = [
@@ -108,10 +108,7 @@ export default function CampaignEditor() {
     finally { setBusy(false); }
   };
 
-  if (loading) return <>
-    <PageHead title="Edit campaign" subtitle="Update this saved campaign draft." />
-    <CardGridSkeleton count={4} />
-  </>;
+  if (loading) return <PageSkeleton kind="campaign-edit" />;
   if (!campaign || !form) return <>
     <PageHead title="Campaign unavailable" subtitle="This draft could not be opened." />
     <div className="notice warn">{error || 'The campaign may have been deleted or is outside this workspace.'}</div>

@@ -7,7 +7,7 @@ import PlanCards from '../../../components/PlanCards';
 import CheckoutPanel from '../../../components/CheckoutPanel';
 import PaymentMethods from '../../../components/PaymentMethods';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 
@@ -318,7 +318,7 @@ export default function Billing() {
      RENDER
   ----------------------------------------------------- */
 
-  if (!loaded) return <DashboardSkeleton variant="overview" />;
+  if (!loaded) return <PageSkeleton kind="billing" />;
 
   return (
     <>

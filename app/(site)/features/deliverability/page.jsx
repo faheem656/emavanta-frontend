@@ -1,5 +1,6 @@
+import {pageMetadata} from '../../../../lib/seo.mjs';
 import FeaturePage from '../../../../components/FeaturePage';
-export const metadata={description: 'Explore tools for managing sending health and deliverability.', alternates: { canonical: '/features/deliverability' }, title:'Deliverability support — Emavanta'};
+export const metadata=pageMetadata({title:'Email Deliverability & Bounce Tracking Tools',description:'Review sending health, verification results and delivery feedback. Manage pacing and suppressions without treating estimated delivery as inbox placement.',path:'/features/deliverability'});
 export default function Page(){return <FeaturePage related={[['/features/verification','Email verification','Clear saved results for your contacts.'],['/features/outreach','Outreach','Cadence and warmup in action.'],['/features/campaigns','Campaigns','Stream isolation on launch.'],['/features/analytics','Analytics','Health and complaint metrics.']]} eyebrow="Deliverability" title="You own the reputation. We give you instruments." lead="SPF/DKIM/DMARC verification, suppression logic, bounce classification, warmup scheduling and inbox placement tests for the accounts you connect."
  chips={['DNS advisor','Suppression','Bounce webhooks','Warmup','Seed tests','Health score']}
  sections={[

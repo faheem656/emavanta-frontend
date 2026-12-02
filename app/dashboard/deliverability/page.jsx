@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { get, post } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { notify } from '../../../lib/notify';
@@ -45,7 +45,7 @@ export default function Deliverability(){
 
  const score = reputation?.aggregate?.score ?? null;
  const ring = score === null ? 0 : Math.max(4, Math.min(100, score));
- if (!loaded) return <DashboardSkeleton variant="overview" />;
+ if (!loaded) return <PageSkeleton kind="deliverability" />;
  return <>
   <PageHead title="Deliverability" subtitle="Guard your domain reputation — advice only, your mailbox stays yours"
    actions={<button className="btn sm" onClick={runSeed} disabled={busy==='seed'}><Icon name="bolt" size={15}/> {busy==='seed'?'Queuing…':'Run seed test'}</button>}/>

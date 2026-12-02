@@ -1,5 +1,6 @@
+import {pageMetadata} from '../../../../lib/seo.mjs';
 import FeaturePage from '../../../../components/FeaturePage';
-export const metadata={description: 'Manage email workflows for multiple clients with Emavanta agency workspaces.', alternates: { canonical: '/features/agency' }, title:'Agency workspaces — Emavanta'};
+export const metadata=pageMetadata({title:'Agency Email Campaign Workspaces',description:'Organize email campaigns, contacts, reusable templates and sending workflows across agency client workspaces.',path:'/features/agency'});
 export default function Page(){return <FeaturePage related={[['/pricing','Pricing','Flat workspaces and client packs.'],['/features/campaigns','Campaigns','Approve before a client send.'],['/features/deliverability','Deliverability','Keep each client stream healthy.']]} eyebrow="Agencies" title="One platform, every client" lead="Client workspaces with their own contacts, campaigns, reply tracking, analytics and branding. White-label portals, approvals and per-client limits included."
  chips={['Client portals','White-label','Approvals','Roles','Per-client quotas','Shared assets']}
  sections={[

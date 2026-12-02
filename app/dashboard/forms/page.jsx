@@ -6,7 +6,7 @@ import PageHead from '../../../components/PageHead';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { notify } from '../../../lib/notify';
-import { CardGridSkeleton, ListSkeleton } from '../../../components/DashboardSkeleton';
+import { FormRowsSkeleton, FormStarterSkeleton } from '../../../components/SectionSkeletons';
 
 const arr = v => Array.isArray(v) ? v : (v?.items || []);
 const TYPE_LABELS = {
@@ -257,7 +257,7 @@ export default function Forms() {
             className={statusFilter === value ? 'active' : ''} onClick={() => setStatusFilter(value)}>{label}
             <span>{value === 'all' ? rows.length : rows.filter(form => form.status === value).length}</span></button>)}
         </div>
-        {loading ? <ListSkeleton count={4} />
+        {loading ? <FormRowsSkeleton/>
           : rows.length === 0 ? <div className="fm-library-empty"><Icon name="inbox" size={23} /><b>Your form workspace is ready</b>
             <span>Start with one of the ready-made forms or create a blank form from scratch.</span>
             <button className="btn secondary sm" onClick={() => setShowStarterLibrary(true)}>Browse starter forms</button>
@@ -475,7 +475,7 @@ function StarterGallery({ forms, loading, onUse, onBlank }) {
       </div>
       <button className="btn secondary sm" onClick={onBlank}><Icon name="plus" size={14} /> Build from scratch</button>
     </div>
-    {loading ? <CardGridSkeleton count={4} columns={2} />
+    {loading ? <FormStarterSkeleton/>
       : forms.length ? <div className="fm-starter-grid">
         {forms.map(form => <article className="fm-starter-card" key={form._id}
           style={{ '--fm-card-accent': form.appearance?.accent || '#3158c9' }}>

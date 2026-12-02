@@ -1,4 +1,5 @@
 'use client';
+import PageSkeleton from '../../../../components/PageSkeleton';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -263,6 +264,7 @@ export default function NewCampaign() {
     return <span className="autosave">{loading ? 'Preparing workspace…' : 'Autosave on'}</span>;
   };
 
+  if (loading) return <PageSkeleton kind="campaign-wizard" />;
   return <>
     <div className="wizard-topbar">
       <div className="row"><Link className="icon-btn" href="/dashboard/campaigns" title="Back"><Icon name="chevron" size={16} /></Link>

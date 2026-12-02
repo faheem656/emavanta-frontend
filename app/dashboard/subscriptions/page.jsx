@@ -5,7 +5,7 @@ import { get } from '../../../lib/api';
 import PlanCards from '../../../components/PlanCards';
 import CheckoutPanel from '../../../components/CheckoutPanel';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
 
 const fmt = n => Number(n) < 0 ? 'Unlimited' : Number(n || 0).toLocaleString();
@@ -55,7 +55,7 @@ export default function Subscriptions() {
 
   useEffect(() => { load(); }, []);
 
-  if (!loaded) return <DashboardSkeleton variant="overview" />;
+  if (!loaded) return <PageSkeleton kind="subscriptions" />;
 
   const plan = sub?.plan || 'free';
   const limits = sub?.limits || usage?.limits || {};

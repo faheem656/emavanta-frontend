@@ -342,7 +342,7 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
        {(verifFilter||search)&&<button className="btn ghost sm" onClick={()=>{setPage(0);setVerifFilter('');setSearch('');}}>Clear filters</button>}
        {vStats?.credits&&<span className="muted">Verification credits: {vStats.credits.remaining<0?'unlimited':vStats.credits.remaining}</span>}</div>
      </section>
-     <table><thead><tr><th><input type="checkbox" disabled={contactsLoading} aria-label="Select all contacts on this page" checked={visible.length>0 && visible.every(c=>selected.includes(c._id))} onChange={e=>setSelected(e.target.checked?visible.map(c=>c._id):[])} /></th><th>Contact</th><th>Company</th><th>Categories</th><th>Status</th><th>Verified</th><th></th></tr></thead><tbody>
+     <table aria-busy={contactsLoading} aria-label="Contacts in selected list"><thead><tr><th><input type="checkbox" disabled={contactsLoading} aria-label="Select all contacts on this page" checked={visible.length>0 && visible.every(c=>selected.includes(c._id))} onChange={e=>setSelected(e.target.checked?visible.map(c=>c._id):[])} /></th><th>Contact</th><th>Company</th><th>Categories</th><th>Status</th><th>Verified</th><th></th></tr></thead><tbody>
       {visible.map(c=><tr key={c._id}>
        <td><input type="checkbox" aria-label={`Select ${c.email}`} checked={selected.includes(c._id)} onChange={()=>toggleSelected(c._id)} /></td>
        <td><div className="row contact-open" onClick={()=>openDetail(c)} title="Open full detail" role="button" tabIndex={0}

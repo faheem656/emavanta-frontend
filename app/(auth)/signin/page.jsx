@@ -51,7 +51,7 @@ export default function Signin() {
 
     setBusy('password');
     try {
-      const result = await post('/auth/login', { email: form.email.trim(), password: form.password });
+      const result = await post('/auth/login', { email: form.email.trim(), password: form.password, ...(new URLSearchParams(window.location.search).get('workspace')?{organizationId:new URLSearchParams(window.location.search).get('workspace')}:{}) });
       if (result?.verificationRequired) { setEmailChallenge(result); return; }
       if (result?.mfaRequired) {
         setChallenge({ challengeToken: result.challengeToken });

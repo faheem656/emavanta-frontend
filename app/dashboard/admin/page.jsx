@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { getStrict, post, del } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
 import Modal from '../../../components/Modal';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 
 const localNow = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
 const termEnd = (raw, interval) => { const d=new Date(raw); if (!Number.isFinite(d.getTime())) return null; const day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+(interval==='year'?12:1)); const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(); d.setUTCDate(Math.min(day,last)); return d; };
@@ -161,7 +161,7 @@ export default function Admin() {
   {flash && <div className="notice" role="status" style={{background:'#e6f7ef',borderColor:'#a7e8c5',color:'#0b6b45'}}>{flash}</div>}
   {access && !access.owner && <div className="notice warn">Only the configured platform owner can access this page.</div>}
   {access?.owner && !access.ready && <div className="notice warn">Enable two-factor authentication in <Link href="/dashboard/security">Security</Link>, then sign out and sign back in using your authenticator to unlock this page.</div>}
-  {loading && <DashboardSkeleton variant="admin" showHeader={false} />}
+  {loading && <PageSkeleton kind="admin" showHeader={false} />}
   {access?.ready && !loading && <>
    {cryptoLocks.some(l=>l.cancelRequestedAt)&&<div className="notice warn" role="status"><b>Cancellation requests:</b> Customers asked to cancel open USDT orders. Investigate wallet history and any transfers before closing them.</div>}
    {pendingCount>0&&<div className="notice warn" role="status"><b>Payment alert:</b> {pendingCount} USDT payment(s) awaiting your review.</div>}

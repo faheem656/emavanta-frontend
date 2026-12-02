@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { get, post, del } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { notify } from '../../../lib/notify';
@@ -20,7 +20,6 @@ const expiryLabel = iso => iso && Number.isFinite(Date.parse(iso)) ? new Date(is
 
 export default function Security(){
  const toast = useToast();
- const [audit,setAudit] = useState(null);
  const [sessions,setSessions] = useState([]);
  const [mfa,setMfa] = useState({ enabled:false });
  const [me,setMe] = useState(null);
@@ -32,7 +31,6 @@ export default function Security(){
 
  const load = () => {
   Promise.allSettled([
-   get('/security/audit/verify').then(r=>{ if(r && !Array.isArray(r)) setAudit(r); }),
    get('/security/sessions').then(r=>setSessions(Array.isArray(r)?r:[])),
    get('/security/mfa/status').then(r=>{ if(r && !Array.isArray(r)) setMfa(r); }),
    get('/auth/me').then(setMe)
@@ -61,9 +59,9 @@ export default function Security(){
  };
 
  const active = sessions.filter(s=>s.status==='active');
- if (!loaded) return <DashboardSkeleton variant="table" rows={5} columns={6} />;
+ if (!loaded) return <PageSkeleton kind="security" />;
  return <>
-  <PageHead title="Security" subtitle="Authenticator, live sessions and the tamper-evident audit chain"
+  <PageHead title="Security" subtitle="Two-factor authentication, active sessions and password protection"
    actions={<Link className="btn sm" href="/dashboard/settings"><Icon name="shield" size={15}/> 2FA &amp; workspace</Link>}/>
 
   <div className="stat-strip">
@@ -71,9 +69,6 @@ export default function Security(){
     <div className="stat" style={{color:mfa.enabled?'#0f9d6e':'#b98118'}}>{mfa.enabled?'On':'Off'}</div>
     <p className="muted">Google Authenticator · TOTP 6-digit · rotates every 30s</p>
     {!mfa.enabled && <Link className="btn ghost sm" href="/dashboard/settings">Enable now</Link>}</div>
-   <div className="card luxe-card"><div className="stat-label">Audit chain</div>
-    <div className="stat">{audit?.intact?'Intact':'Check'}</div>
-    <p className="muted">{audit?.entries||0} entries · sha256 linked, tamper-evident</p></div>
    <div className="card luxe-card"><div className="stat-label">Active sessions</div>
     <div className="stat">{active.length}</div>
     <p className="muted">Persistent sign-in · updates every 15s ({tick>0?'refreshing':'auto'})</p></div>
@@ -112,22 +107,7 @@ export default function Security(){
      <button className="btn security-submit" type="submit" disabled={busy==='pw'||!pw.currentPassword||pw.newPassword.length<10||pw.newPassword!==pw.repeat||!!me?.demo}><Icon name="shield" size={16}/>{busy==='pw'?'Updating…':'Update password'} <span>→</span></button>
      {me?.demo && <p className="security-demo">Password changes are disabled in the demo workspace.</p>}
     </form>
-    <div className="card luxe-card">
-     <h2>Audit chain</h2>
-     <p className="muted" style={{fontSize:12.5}}>Each event is hashed with the previous hash, so an edit anywhere breaks the chain.</p>
-     <div className="mini-row" style={{marginTop:10}}>
-      <span className={`badge ${audit?.intact?'ok':'danger'}`}>{audit?.intact?'verified':'broken'}</span>
-      <span className="muted">{audit?.entries||0} entries</span>
-     </div>
-     {!audit?.intact && canManage && <>
-      <p className="muted" style={{fontSize:12,marginTop:8}}>Entries written by an older build used timestamp ordering, which can look broken. Re-linking recomputes the chain in sequence order.</p>
-      <button className="btn ghost sm" style={{marginTop:8}} onClick={async()=>{
-        try { const r = await post('/security/audit/rechain',{}); toast(`${r.repaired} entr${r.repaired===1?'y':'ies'} re-linked`); load(); }
-        catch(e){ notify(toast,e); }
-      }}>Re-link chain</button>
-     </>}
-     <Link className="btn ghost sm" style={{marginTop:10}} href="/dashboard/admin">Open audit log</Link>
-    </div>
+
    </div>
   </div>
  </>;

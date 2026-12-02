@@ -1,2 +1,3 @@
-export const metadata = { title: 'Contact — Emavanta', description: 'Contact the Emavanta team about sales, support or partnerships.', alternates: { canonical: '/contact' } };
+import {pageMetadata} from '../../../lib/seo.mjs';
+export const metadata=pageMetadata({title:'Contact Emavanta',description:'Contact Emavanta about email campaigns, verification, support or workspace plans.',path:'/contact'});
 export default function Layout({ children }) { return children; }

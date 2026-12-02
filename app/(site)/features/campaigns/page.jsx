@@ -1,5 +1,6 @@
+import {pageMetadata} from '../../../../lib/seo.mjs';
 import FeaturePage from '../../../../components/FeaturePage';
-export const metadata={description: 'Create and manage email campaigns with your own sending accounts.', alternates: { canonical: '/features/campaigns' }, title:'Email campaigns — Emavanta'};
+export const metadata=pageMetadata({title:'Email Campaign Software for Your Own Sending Accounts',description:'Create marketing, outreach and transactional campaigns with your own accounts. Set sending schedules and review live progress and delivery feedback.',path:'/features/campaigns'});
 export default function Page(){return <FeaturePage related={[['/features/verification','Email verification','Review your list before sending.'],['/features/outreach','Outreach','Human-paced 1-to-1 sequences.'],['/features/deliverability','Deliverability','Keep every stream healthy.'],['/features/analytics','Analytics','One metric dictionary for every report.']]} eyebrow="Campaign engine" title="Campaigns with visibility and control" lead="Plan and manage email campaigns using your own sending accounts, with queued work and visibility into delivery status."
  chips={['Outbox pattern','MongoDB queue retries','Dead-letter jobs','Idempotency keys','A/Z ready','Rate limits']}
  code={`POST /campaigns/:id/launch

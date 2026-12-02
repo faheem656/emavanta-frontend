@@ -3,7 +3,7 @@ import FeatureHero from './FeatureHero';
 import FAQ from './FAQ';
 
 const defaultSteps = [
-  ['Connect','Add one of your own Google, Microsoft, SMTP or ESP accounts. Credentials are encrypted.'],
+  ['Connect','Add your supported SMTP or ESP sending account. Credentials are encrypted.'],
   ['Configure','Choose accounts, personalization tokens, cadence and the guardrails that fit your workflow.'],
   ['Launch','Preflight, quota reserve and the outbox relay hand work to durable workers.'],
   ['Review','Watch replies, bounces and health in one dashboard; pause anything that looks wrong.']
@@ -51,6 +51,7 @@ export default function FeaturePage({ eyebrow, title, lead, chips = [], sections
       </Link>)}</div>
     </section>}
 
+    <section className="section container"><h2 className="section-title">Practical setup and measurement guides</h2><p className="section-sub">Understand SMTP setup, verification versus bounce feedback, and what your campaign numbers actually mean.</p><Link className="btn secondary" href="/guides">Read the guides →</Link></section>
     <section className="section container" style={{textAlign:'center'}}>
       <div className="footer-cta" style={{justifyContent:'center',flexDirection:'column',gap:14}}>
         <div><h2 className="section-title" style={{marginBottom:4}}>Try {eyebrow.toLowerCase()} in your own workspace</h2>

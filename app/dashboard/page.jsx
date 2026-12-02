@@ -1,18 +1,21 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import {startLivePolling} from '../../lib/live-polling.mjs';
 import { dashboardRead } from '../../lib/dashboard-reads';
 import { createQuietRefresh } from '../../lib/quiet-refresh.mjs';
 import { AreaChart, Donut, Bars, Ring } from '../../components/Charts';
 import Icon from '../../components/Icon';
 import PageHead from '../../components/PageHead';
-import DashboardSkeleton from '../../components/DashboardSkeleton';
+import PageSkeleton from '../../components/PageSkeleton';
 
 const arr = v => Array.isArray(v) ? v : (v?.items || []);
 const pct = (a, b) => b > 0 ? Math.round((a / b) * 1000) / 10 : 0;
 
 export default function Overview(){
  const [s,setS] = useState(null);
+ const [live,setLive]=useState(null),[liveStale,setLiveStale]=useState(false);
+ const liveRefresh=useRef(null);
  const [tracking,setTracking] = useState(null);
  const [campaigns,setCampaigns] = useState([]);
  const [automations,setAutomations] = useState([]);
@@ -47,6 +50,15 @@ export default function Overview(){
   return () => { alive = false; controller.stop(); if(refresher.current===controller)refresher.current=null; };
  }, []);
 
+ useEffect(()=>{
+  const controller=startLivePolling({task:()=>dashboardRead('/analytics/live'),
+   onResult:value=>{setLive(value);setLiveStale(false);},onError:()=>setLiveStale(true),
+   isVisible:()=>document.visibilityState!=='hidden',isOnline:()=>navigator.onLine!==false,
+   events:window,visibilityEvents:document,delay:()=>15000});
+  liveRefresh.current=controller;
+  return ()=>{controller.stop();if(liveRefresh.current===controller)liveRefresh.current=null;};
+ },[]);
+
  const stats = s?.stats || {};
  const opens = tracking?.summary?.opened || stats.opened || 0;
  const clicks = tracking?.summary?.clicked || stats.clicked || 0;
@@ -67,27 +79,28 @@ export default function Overview(){
    { name:'Opens', color:'#8fc7f5', values:[0,0,0,0,0,0,0] }];
 
  const kpis = [
-  { label:'Total campaigns', value:s?.campaigns ?? (campaigns.length || (refreshing?'—':0)), icon:'send', delta:'live', hint:`${campaigns.filter(c=>c.status==='running'||c.status==='launching').length} sending now` },
+  { label:'Total campaigns', value:live?.campaigns ?? s?.campaigns ?? (campaigns.length || (refreshing?'—':0)), icon:'send', delta:liveStale?'Last known':live?'Live':'Loading', hint:live?`${live.activeCampaigns} active · queued or sending${liveStale?' · reconnecting…':''}`:liveStale?'Campaign activity unavailable — retrying':'Checking campaign activity…' },
   { label:'Active contacts', value:(s?.contacts ?? (refreshing?'—':0)), icon:'contacts', delta:'synced', hint:'deduped across lists' },
   { label:'Avg. open rate', value:!s&&!tracking&&refreshing?'—':`${pct(opens, delivered || sent)}%`, icon:'chart', delta:`${opens} opens`, hint:'directional (Apple MPP)' },
   { label:'Delivered', value:!s&&!tracking&&refreshing?'—':delivered, icon:'check', delta:'Estimated', hint:`Sent − Bounced · ${sent.toLocaleString()} − ${bounced.toLocaleString()}` }
  ];
 
  const typeMix = [
-  { name:'Marketing', value:stats.sent ? Math.round((stats.sent||0)*0.4) : 0, color:'#4c3fd0' },
-  { name:'Outreach', value:stats.sent ? Math.round((stats.sent||0)*0.45) : 0, color:'#8fc7f5' },
-  { name:'Transactional', value:stats.sent ? Math.round((stats.sent||0)*0.15) : 0, color:'#f2a93b' }
+  {name:'Marketing',value:live?.distribution?.marketing||0,color:'#4c3fd0'},
+  {name:'Outreach',value:live?.distribution?.outreach||0,color:'#8fc7f5'},
+  {name:'Transactional',value:live?.distribution?.transactional||0,color:'#f2a93b'},
+  ...(live?.distribution?.unattributed?[{name:'Unattributed',value:live.distribution.unattributed,color:'#94a3b8'}]:[])
  ];
 
  const weekly = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((label,i)=>({
   label, value: days.length ? (timeline[days[Math.min(i, days.length-1)]]?.sent || 0) : 0
  }));
 
- if (loading) return <DashboardSkeleton variant="overview" />;
+ if (loading) return <PageSkeleton kind="overview" />;
 
  return <>
   <PageHead title="Dashboard" subtitle="Your sending, your accounts — one operating picture"
-   actions={<><button className="btn secondary sm" disabled={refreshing} onClick={()=>refresher.current?.refresh()}>{refreshing?'Refreshing…':'Refresh dashboard'}</button><Link className="btn secondary sm" href="/dashboard/campaigns/new"><Icon name="plus" size={15}/> New campaign</Link>
+   actions={<><button className="btn secondary sm" disabled={refreshing} onClick={()=>{refresher.current?.refresh();liveRefresh.current?.refresh();}}>{refreshing?'Refreshing…':'Refresh dashboard'}</button><Link className="btn secondary sm" href="/dashboard/campaigns/new"><Icon name="plus" size={15}/> New campaign</Link>
     <Link className="btn sm" href="/dashboard/automation/new"><Icon name="bolt" size={15}/> Create automation</Link></>}/>
 
   <div className="kpi-grid">
@@ -155,10 +168,11 @@ export default function Overview(){
 
    <div className="card luxe-card" style={{padding:20,textAlign:'center'}}>
     <h2 style={{textAlign:'left'}}>Campaign types</h2>
-    <span className="muted" style={{display:'block',textAlign:'left',fontSize:12}}>Distribution</span>
-    <div style={{marginTop:10}}><Donut segments={typeMix} label="SENT"/></div>
+    <span className="muted" style={{display:'block',textAlign:'left',fontSize:12}}>Actual accepted sends by campaign stream{liveStale?' · last known data':''}</span>
+    <div style={{marginTop:10}}>{live?<Donut segments={typeMix} label="SENT"/>:<p className="muted">{liveStale?'Distribution unavailable — retrying':'Loading distribution…'}</p>}</div>
+    {live&&live.sent===0&&<p className="muted">No campaign sends recorded yet.</p>}
     <div className="mix-legend">
-     {typeMix.map(t=><span key={t.name}><i style={{background:t.color}}/>{t.name}</span>)}
+     {typeMix.map(t=><span key={t.name}><i style={{background:t.color}}/>{t.name} <b>{t.value.toLocaleString()}</b></span>)}
     </div>
    </div>
 

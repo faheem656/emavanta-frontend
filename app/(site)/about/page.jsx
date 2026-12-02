@@ -1,5 +1,6 @@
+import {pageMetadata} from '../../../lib/seo.mjs';
 import Link from 'next/link';
-export const metadata={description: 'Learn about Emavanta and its approach to email software for teams using their own sending accounts.', alternates: { canonical: '/about' }, title:'About — Emavanta'};
+export const metadata=pageMetadata({title:'About Emavanta — Email Software for Your Own Accounts',description:'Learn how Emavanta combines list verification, personalized campaigns and sending controls around the email accounts you already own.',path:'/about'});
 
 const principles = [
   ['The sender is the customer','You own the mailbox, the domain, the consent and the reputation. We are software, not the sender.'],

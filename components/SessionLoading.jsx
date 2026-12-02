@@ -1,6 +1,6 @@
 'use client';
 export default function SessionLoading(){
- return <div className="session-screen" role="status" aria-live="polite">
+ return <div className="session-screen" role="status" aria-live="polite" aria-busy="true">
   <div className="session-orb session-orb-one" aria-hidden="true"/><div className="session-orb session-orb-two" aria-hidden="true"/>
   <main className="session-card">
    <div className="session-logo"><img src="/emavanta-mark.webp" alt=""/><span>emavanta</span></div>

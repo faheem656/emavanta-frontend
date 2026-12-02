@@ -1,4 +1,5 @@
-export const metadata={description: 'Read the Emavanta cookie policy.', alternates: { canonical: '/legal/cookies' }, title:'Cookie Policy — Emavanta'};
+import {pageMetadata} from '../../../../lib/seo.mjs';
+export const metadata=pageMetadata({title:'Cookie Policy',description:'Read the Emavanta cookie policy and how the website uses cookies.',path:'/legal/cookies'});
 export default function Cookies(){return <>
  <section className="hero2 container"><div className="badge">Legal</div><h1 style={{fontSize:46}}>Cookie Policy</h1>
   <p className="lead">What the site stores in your browser and why.</p></section>

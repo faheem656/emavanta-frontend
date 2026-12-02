@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { get, post } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { notify } from '../../../lib/notify';
@@ -145,7 +145,7 @@ export default function VerificationCenter() {
     runVerify({ contactIds: selectedRows, ...(force ? { force: true } : {}) }, `${selectedRows.length} contact(s) queued`);
   };
 
-  if (!loaded) return <DashboardSkeleton variant="overview" />;
+  if (!loaded) return <PageSkeleton kind="verification" />;
 
   return <>
     <PageHead title="Verification" subtitle="Check every address before you send — limits, lists and results in one place"

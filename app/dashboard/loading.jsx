@@ -1,2 +1,2 @@
-import DashboardSkeleton from '../../components/DashboardSkeleton';
-export default function Loading(){ return <DashboardSkeleton variant="overview" />; }
+import PageSkeleton from '../../components/PageSkeleton';
+export default function Loading(){return <PageSkeleton kind="overview"/>;}

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { get, post, patch, del } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Modal from '../../../components/Modal';
 import CheckoutPanel from '../../../components/CheckoutPanel';
 import Icon from '../../../components/Icon';
@@ -20,7 +20,10 @@ export default function Team(){
  const [invite,setInvite] = useState({email:'',role:'member'});
  const [perm,setPerm] = useState(null);
  const [sess,setSess] = useState(null); // { member, rows, busy }
- const [inviteLink,setInviteLink] = useState('');
+ const [inviteNotice,setInviteNotice] = useState(null);
+ const [inviteRows,setPendingInvites] = useState([]);
+ const [inviteClock,setInviteClock]=useState(Date.now());
+ const pendingInvites=inviteRows.filter(row=>Date.parse(row.expiresAt)>inviteClock);
  const [inviteError,setInviteError] = useState('');
  const [inviteTouched,setInviteTouched] = useState(false);
  const [saving,setSaving] = useState('');
@@ -29,13 +32,14 @@ export default function Team(){
  const [loaded,setLoaded] = useState(false);
 
  const load = () => {
-  Promise.allSettled([
+  return Promise.allSettled([
    get('/team/members').then(r=>setMembers(Array.isArray(r)?r:[])),
+   get('/team/invites').then(r=>{setInviteClock(Date.now());setPendingInvites(Array.isArray(r)?r:[]);}),
    get('/team/teams').then(r=>setTeams(Array.isArray(r)?r:[])),
    get('/billing/usage').then(r=>setUsage(r))
   ]).then(()=>setLoaded(true));
  };
- useEffect(() => { load(); }, []);
+ useEffect(() => { load();const timer=setInterval(()=>setInviteClock(Date.now()),30000);return()=>clearInterval(timer); }, []);
 
  const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value || '').trim());
  const send = async draft => {
@@ -50,9 +54,8 @@ export default function Team(){
   setSaving('invite');
   try {
    const r = await post('/team/invite',{ ...payload, email });
-   setInviteLink(r.inviteUrl || ''); setOpen(false); setPendingInvite(null); load();
-   toast({ title:'Invite created', message:'Share the link below with your teammate.',
-     actions:[{label:'Copy link', onClick:()=>navigator.clipboard?.writeText(location.origin + (r.inviteUrl||''))}] });
+   setInviteNotice(r); setOpen(false); setPendingInvite(null); load();
+   toast({ title:'Invitation email sent', message:`An access link was sent to ${r.email}. It expires in 30 minutes and works once. Ask them to check their inbox and spam folder.` });
   } catch(e){
    if(e.limit || e.code === 'SEAT_LIMIT' || /seat limit/i.test(e.message)){
     setPendingInvite(payload);
@@ -60,12 +63,12 @@ export default function Team(){
       actions:[{ label:'Buy +5 seats now', onClick:()=>buySeats(payload) }] });
    } else if(e.code === 'ALREADY_MEMBER' || e.code === 'INVITE_PENDING'){
     // both are about the address in the field — keep the message next to it
-    setInviteError(e.message);
+    setInviteError(e.message); if(!open)notify(toast,e);
    } else if(e.code === 'VALIDATION_ERROR' || e.status === 422){
     const field = (e.details?.fields || []).find(f => String(f.path).includes('email'));
     setInviteError(field ? (field.message === 'Required' ? 'Enter the email address you want to invite.' : `That email address is not valid — ${field.message.toLowerCase()}.`)
       : 'Check the email address and role, then try again.');
-   } else notify(toast, e);
+   } else {setInviteError(e.message);notify(toast, e);}
   }
   finally{ setSaving(''); }
  };
@@ -99,7 +102,10 @@ export default function Team(){
 
  const seatLimit = usage?.limits?.seats ?? 1;
  const used = usage?.used?.seats ?? members.filter(m=>m.status==='active').length;
- const seatsPct = Math.min(100, Math.round((used/Math.max(seatLimit,1))*100));
+ const unlimitedSeats=seatLimit<0||seatLimit>=9999;
+ const reserved=pendingInvites.length;
+ const seatsPct = unlimitedSeats?0:Math.min(100, Math.round(((used+reserved)/Math.max(seatLimit,1))*100));
+ const cancelInvite=async row=>{if(!window.confirm(`Cancel the invitation for ${row.email}? Its link will stop working immediately.`))return;setSaving(row.inviteId);try{await del(`/team/invites/${row.inviteId}`);toast('Invitation cancelled');await load();}catch(e){notify(toast,e);}finally{setSaving('');}};
 
   const openSessions = async m => {
   setSess({ member: m, rows: null, busy: true });
@@ -118,12 +124,12 @@ export default function Team(){
   catch(e){ notify(toast, e); }
  };
 
- if (!loaded) return <DashboardSkeleton variant="table" rows={6} columns={5} />;
+ if (!loaded) return <PageSkeleton kind="team" />;
 
  return <>
  <PageHead title="Team & access" subtitle="Roles, invites, shared resources and client scopes"
    actions={<><button className="btn secondary sm" onClick={()=>get('/team/permissions').then(setPerm).catch(e=>notify(toast,e))}>View permissions</button>
-    <button className="btn sm" onClick={()=>{setInviteLink('');setInviteError('');setInviteTouched(false);setOpen(true);}}><Icon name="plus" size={15}/> Invite</button></>}/>
+    <button className="btn sm" onClick={()=>{setInviteNotice(null);setInviteError('');setInviteTouched(false);setOpen(true);}}><Icon name="plus" size={15}/> Invite</button></>}/>
 
   <div className="grid" style={{gridTemplateColumns:'1.6fr 1fr',alignItems:'start'}}>
    <div className="card table-card" style={{padding:18}}>
@@ -162,11 +168,12 @@ export default function Team(){
 
    <div style={{display:'flex',flexDirection:'column',gap:14}}>
     <div className="card luxe-card">
-     <div className="mini-row"><h2 style={{margin:0}}>Seats</h2><span className={`badge ${seatsPct>=100?'danger':'ok'}`}>{used}/{seatLimit>=9999?'∞':seatLimit}</span></div>
+     <div className="mini-row"><h2 style={{margin:0}}>Seats</h2><span className={`badge ${seatsPct>=100?'danger':'ok'}`}>{used+reserved}/{unlimitedSeats?'∞':seatLimit}</span></div>
      <div className="progress" style={{marginTop:10}}><i style={{width:`${seatsPct}%`}}/></div>
      <p className="muted" style={{marginTop:10,fontSize:12.5}}>
-      {seatsPct>=100?'Every seat is in use. Add the +5 seats pack (paid) to invite more people.':'You can still invite ' + Math.max(0,seatLimit-used) + ' teammate(s) on this plan.'}
+      {unlimitedSeats?'Your plan includes unlimited team seats.':seatsPct>=100?'Every seat is in use. Add the +5 seats pack (paid) to invite more people.':'You can still invite ' + Math.max(0,seatLimit-used-reserved) + ' teammate(s) on this plan.'}
      </p>
+     <p className="muted" style={{fontSize:12}}>{used} active member(s) · {reserved} pending invitation(s). Expired invitations no longer reserve a seat.</p>
      <button className="btn secondary sm" style={{marginTop:6}} onClick={()=>buySeats()}>
       <Icon name="plus" size={14}/> Buy +5 seats · $15/mo
      </button>
@@ -185,7 +192,7 @@ export default function Team(){
   {open && <Modal title="Invite teammate" onClose={()=>{ setOpen(false); setInviteError(''); }}
    footer={<><button className="btn secondary" onClick={()=>{ setOpen(false); setInviteError(''); }}>Cancel</button>
     <button className="btn" onClick={()=>send()} disabled={saving==='invite' || !validEmail(invite.email)}>
-     {saving==='invite'?'Creating…':'Create invite'}</button></>}>
+     {saving==='invite'?'Sending…':'Send invitation email'}</button></>}>
    <label>Email</label>
    <input style={{width:'100%'}} type="email" inputMode="email" autoComplete="email" value={invite.email}
      className={inviteError ? 'invalid' : ''}
@@ -200,7 +207,7 @@ export default function Team(){
    {!inviteError && <span className="muted" style={{fontSize:11.5,display:'block',marginTop:4}}>
      {inviteTouched && !String(invite.email||'').trim()
        ? 'Enter the email address you want to invite.'
-       : 'We create a single-use invite link — no email is sent from your mailbox.'}</span>}
+       : 'We email a single-use access link, valid for 30 minutes. New members set their own password before signing in.'}</span>}
    <label style={{marginTop:12}}>Role</label>
    <select value={invite.role} onChange={e=>setInvite({...invite,role:e.target.value})}>
     {ASSIGNABLE.filter(r=>r!=='client').map(r=><option key={r}>{r}</option>)}</select>
@@ -210,13 +217,8 @@ export default function Team(){
    </div>
   </Modal>}
 
-  {inviteLink && <div className="notice ok" style={{marginTop:14}}>
-   <b>Invite link</b><div style={{wordBreak:'break-all',fontFamily:'monospace',fontSize:12,marginTop:4}}>{location.origin}{inviteLink}</div>
-   <div className="row" style={{marginTop:8}}>
-    <button className="btn ghost sm" onClick={()=>navigator.clipboard?.writeText(location.origin+inviteLink).then(()=>toast('Copied'))}>Copy</button>
-    <button className="btn ghost sm" onClick={()=>setInviteLink('')}>Dismiss</button>
-   </div>
-  </div>}
+  {inviteNotice && <div className="notice ok" role="status" style={{marginTop:14}}><b>Invitation email sent to {inviteNotice.email}</b><p>The link works once and expires at {new Date(inviteNotice.expiresAt).toLocaleString()}. They can set a password and then sign in. Check the spam folder if needed.</p><button className="btn ghost sm" onClick={()=>setInviteNotice(null)}>Dismiss</button></div>}
+  {!!pendingInvites.length&&<section className="card table-card" style={{marginTop:16,padding:18}} aria-label="Pending team invitations"><h2>Pending invitations</h2><p className="muted">Resending emails a new 30-minute link and invalidates the previous one. Wait one minute between sends.</p><div style={{overflowX:'auto'}}><table><thead><tr><th>Email</th><th>Role</th><th>Expires</th><th>Actions</th></tr></thead><tbody>{pendingInvites.map(row=><tr key={row.inviteId}><td>{row.email}</td><td>{row.role}</td><td>{new Date(row.expiresAt).toLocaleString()}</td><td><button className="btn ghost sm" disabled={!!saving} onClick={()=>send({email:row.email,role:row.role,...(row.workspaceId?{workspaceId:row.workspaceId}:{})})}>Resend email</button><button className="btn ghost sm" disabled={!!saving} onClick={()=>cancelInvite(row)}>Cancel invite</button></td></tr>)}</tbody></table></div></section>}
 
   {sess && <Modal title={`Sessions · ${sess.member.email}`} onClose={()=>setSess(null)}>
    <p className="muted">Every device with a live session for this member. Signing one out ends it immediately — the token stops working on the next request.</p>

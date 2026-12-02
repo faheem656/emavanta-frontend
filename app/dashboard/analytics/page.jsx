@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { get } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import { Bars, Donut, Sparkline } from '../../../components/Charts';
 export default function Analytics(){
  const [s,setS]=useState(null),[byAccount,setByAccount]=useState({}),[timeline,setTimeline]=useState({});
@@ -12,7 +12,7 @@ export default function Analytics(){
   get('/analytics/by-account').then(setByAccount),
   get('/analytics/tracking?days=14&includeEvents=0&includeCampaigns=0').then(r=>setTimeline(r?.timeline||{}))
  ]).then(()=>setLoaded(true));},[]);
- if(!loaded) return <DashboardSkeleton variant="overview" />;
+ if(!loaded) return <PageSkeleton kind="analytics" />;
  return <>
   <PageHead title="Analytics" subtitle="One metric dictionary. Opens are secondary, not proof."/>
   <div className="grid" style={{gridTemplateColumns:'1.4fr 1fr'}}>

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { get, post } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
-import DashboardSkeleton from '../../../components/DashboardSkeleton';
+import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
 import { useToast } from '../../../components/ToastProvider';
 import { notify } from '../../../lib/notify';
@@ -44,7 +44,7 @@ export default function Ops(){
  const pending = outbox.filter(e => e.status !== 'published').length;
  const failed = jobs.filter(j => j.status === 'failed').length;
 
- if (!loaded) return <DashboardSkeleton variant="overview" />;
+ if (!loaded) return <PageSkeleton kind="operations" />;
 
  return <>
   <PageHead title="Operations" subtitle="Live queue health, SLOs, outbox and reconciliation"
