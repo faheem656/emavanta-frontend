@@ -9,7 +9,7 @@ export default function Accounts(){
  const [loaded,setLoaded]=useState(false);
  useEffect(()=>{import('../../../lib/api').then(m=>m.get('/deliverability/health').then(setHealth).catch(()=>{})).finally(()=>setLoaded(true));},[]);
  if(!loaded) return <PageSkeleton kind="accounts" />;
- return <><PageHead title="Mail accounts" subtitle="Connect through SMTP or ESP API — every mailbox must pass a live event-tracking test (Webhook · IMAP · POP3 · Mail API) before it is added"
+ return <><PageHead title="Mail accounts" subtitle="Connect your mailbox with Smart Connect. Microsoft / Google sign-in, automatic supported mail settings, or manual SMTP / ESP setup."
   actions={<span className="badge ok">{health?.accounts||'—'} active</span>}/>
   <AccountConnector/>
   <div className="card"><h2>Deliverability instruments</h2>

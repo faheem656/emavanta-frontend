@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import {campaignStatusLabel} from '../lib/sending-status.mjs';
 import { get, patch } from '../lib/api';
 import PageHead from './PageHead';
 import Icon from './Icon';
@@ -119,7 +120,7 @@ export default function CampaignEditor() {
   return <>
     <PageHead title="Edit campaign draft" subtitle={campaign.starterContent ? 'Make this working example your own. It remains a draft until you launch it.' : 'Update your campaign settings before launch.'}
       actions={<Link className="btn secondary sm" href="/dashboard/campaigns"><Icon name="chevron" size={14} /> Back</Link>} />
-    {locked && <div className="notice warn">This campaign is {campaign.status}; only draft campaigns can be edited. Pause it and create a new draft if you need to change the content.</div>}
+    {locked && <div className="notice warn">This campaign is {campaignStatusLabel(campaign.status)}; only draft campaigns can be edited. Pause it and create a new draft if you need to change the content.</div>}
     {!readyToLaunch && <div className="notice" style={{ marginBottom: 14 }}>
       <b>Setup checklist:</b> choose a template, at least one audience list, and at least one active, verified mailbox. Saving a draft is safe; sending only begins after an explicit launch confirmation.
     </div>}

@@ -1,7 +1,11 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { get, post } from '../../../lib/api';
+import {useSendUsage} from '../../../lib/use-send-usage';
+import SendUsageNote from '../../../components/SendUsageNote';
+import {campaignStatusLabel,isCampaignRunning,mergeLiveRows,campaignMatchesStatus} from '../../../lib/sending-status.mjs';
+import {startLivePolling} from '../../../lib/live-polling.mjs';
+import { get, getStrict, post } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
 import DashboardBanner from '../../../components/DashboardBanner';
 import Modal from '../../../components/Modal';
@@ -15,10 +19,11 @@ const cadence = c => {
   const p = c.sendPolicy || {};
   return `${p.minDelaySec || 45}–${p.maxDelaySec || 90}s · ${p.dailyCap || 50}/day`;
 };
-const statusTone = s => s === 'queued' ? 'ok' : s === 'paused' ? 'warn' : s === 'scheduled' ? 'warn' : s === 'completed' ? 'ok' : '';
+const statusTone = s => isCampaignRunning(s) ? 'ok' : s === 'paused' ? 'warn' : s === 'scheduled' ? 'warn' : s === 'completed' ? 'ok' : '';
 
 export default function Campaigns(){
  const toast = useToast();
+ const {sendUsage,stale:usageStale,refresh:refreshSendUsage}=useSendUsage();
  const [items,setItems] = useState([]);
  const [accounts,setAccounts] = useState([]);
  const [templates,setTemplates] = useState([]);
@@ -38,6 +43,7 @@ export default function Campaigns(){
    accountPool:[], rotation:'round_robin', minDelaySec:45, maxDelaySec:90, dailyCap:50 });
 
  const load = async () => {
+  void refreshSendUsage();
   const results = await Promise.allSettled([get('/campaigns'), get('/accounts'), get('/templates'), get('/contacts/lists')]);
   if (results[0].status === 'fulfilled') setItems(arr(results[0].value));
   if (results[1].status === 'fulfilled') setAccounts(arr(results[1].value));
@@ -46,15 +52,17 @@ export default function Campaigns(){
   setLoading(false);
  };
  useEffect(() => { void load(); }, []);
+ useEffect(()=>{const live=startLivePolling({task:()=>getStrict('/campaigns/live',{retry:false,probe:false}),onResult:r=>setItems(previous=>mergeLiveRows(previous,arr(r))),delay:()=>15000,
+  isVisible:()=>document.visibilityState!=='hidden',isOnline:()=>navigator.onLine!==false,events:window,visibilityEvents:document,immediate:false});return ()=>live.stop();},[]);
 
  const stats = useMemo(() => {
   const sent = items.reduce((n,c)=>n+(c.stats?.sent||0),0);
   const queued = items.reduce((n,c)=>n+(c.stats?.queued||0),0);
-  const active = items.filter(c=>c.status==='queued').length;
+  const active = items.filter(c=>isCampaignRunning(c.status)).length;
   return { sent, queued, active };
  }, [items]);
 
- const visible = items.filter(c => (filter==='all'||c.status===filter)
+ const visible = items.filter(c => campaignMatchesStatus(c.status,filter)
    && (!search || c.name.toLowerCase().includes(search.toLowerCase())));
 
  const create = async () => {
@@ -105,16 +113,17 @@ export default function Campaigns(){
    ? f[key].filter(x=>x!==value) : [...f[key],value]}));
 
  return <>
-  <PageHead title="Campaigns" subtitle="Outbox-backed sending with human cadence and account rotation"
+  <PageHead title="Campaigns" subtitle="Manage campaigns, sending progress and delivery activity"
    actions={<Link className="btn sm" href="/dashboard/campaigns/new"><Icon name="plus" size={15}/> New campaign</Link>}/>
 
   <DashboardBanner variant="campaign"/>
 
   <div className="stat-grid luxe-stats campaign-stat-grid">
    {[
-    ['Active',stats.active,'#2563eb','campaigns live'],
-    ['Queued',stats.queued,'#7c3aed','ready to send'],
-    ['Sent',stats.sent,'#0f9d6e','across all campaigns']
+    ['Running',stats.active,'#2563eb','includes pacing and scheduled send windows'],
+    ['Recipients queued',stats.queued,'#7c3aed','waiting for their next sending slot'],
+    ['Sends this cycle',sendUsage?.used==null?'—':Number(sendUsage.used).toLocaleString(),'#0f9d6e','same workspace usage as Billing & Subscriptions'],
+    ['Campaign sends · all time',Number(stats.sent).toLocaleString(),'#334155','campaign history · not your billing-cycle usage']
    ].map(([label,value,color,note],i)=><div className="card stat-card" key={label}>
      <div className="stat-label">{label}</div><div className="stat" style={{color}}>{value}</div>
      <div className="muted" style={{fontSize:11}}>{note}</div>
@@ -122,10 +131,12 @@ export default function Campaigns(){
    </div>)}
   </div>
 
+  <SendUsageNote usage={sendUsage} stale={usageStale}/>
+
   <div className="card luxe-card campaign-panel" style={{marginTop:16}}>
    <div className="campaign-toolbar">
     <div className="tabs">{['all','draft','scheduled','queued','paused','completed'].map(t=><button key={t}
-      className={filter===t?'active':''} onClick={()=>setFilter(t)}>{t}</button>)}</div>
+      className={filter===t?'active':''} onClick={()=>setFilter(t)}>{t==='all'?'All':campaignStatusLabel(t)}</button>)}</div>
     <div className="row">
      <div className="topbar-search"><Icon name="search" size={15}/>
       <input className="topbar-input" placeholder="Find a campaign" value={search} onChange={e=>setSearch(e.target.value)}/></div>
@@ -135,14 +146,14 @@ export default function Campaigns(){
    {loading ? <CampaignTableSkeleton/> : <table className="campaign-table"><thead><tr>
     <th>Campaign</th><th>Stream</th><th>Status</th><th>Progress</th><th>Cadence</th><th>Accounts</th><th>Actions</th>
    </tr></thead><tbody>
-    {visible.map(c=>{ const total=(c.stats?.sent||0)+(c.stats?.queued||0);
-     const pct=Math.min(100,(total ? Math.round(((c.stats?.sent||0)/total)*100) : 0));
+    {visible.map(c=>{ const total=Math.max(c.recipientTotal||0,(c.stats?.sent||0)+(c.stats?.queued||0));
+     const pct=Math.min(100,(total ? Math.round(((c.stats?.sent||0)/total)*1000)/10 : 0));
      return <tr key={c._id}>
       <td><div className="campaign-name"><span className="campaign-icon"><Icon name="send" size={16}/></span>
         <div><div className="row" style={{gap:7}}><Link href={`/dashboard/campaigns/${encodeURIComponent(c._id)}`}><b>{c.name}</b></Link>{c.starterContent&&<span className="badge">Starter draft</span>}</div>
          <div className="muted" style={{fontSize:11.5,maxWidth:300}}>{c.description||c._id.slice(0,8)}</div></div></div></td>
       <td><span className="badge">{c.stream}</span></td>
-      <td><span className={`badge ${statusTone(c.status)}`}>{c.status}</span></td>
+      <td><span className={`badge ${statusTone(c.status)}`} title={isCampaignRunning(c.status)?'Sending enabled; waits for cadence, schedule and mailbox limits are normal.':undefined}>{campaignStatusLabel(c.status)}</span></td>
       <td style={{minWidth:150}}><div className="progress"><i style={{width:`${pct}%`}}/></div>
        <div className="muted" style={{fontSize:10,marginTop:4}}>{c.stats?.sent||0} / {total} · {pct}%</div></td>
       <td><span className="muted">{cadence(c)}</span></td>

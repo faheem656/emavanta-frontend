@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import {useSendUsage} from '../../../lib/use-send-usage';
+import SendUsageNote from '../../../components/SendUsageNote';
 import { get } from '../../../lib/api';
 import PlanCards from '../../../components/PlanCards';
 import CheckoutPanel from '../../../components/CheckoutPanel';
@@ -35,6 +37,7 @@ const SOURCE_LABEL = {
 export default function Subscriptions() {
   const [sub, setSub] = useState(null);
   const [usage, setUsage] = useState(null);
+  const {sendUsage,stale:usageStale,refresh:refreshSendUsage}=useSendUsage(usage);
   const [packs, setPacks] = useState([]);
   const [testMode, setTestMode] = useState(false);
   const [invoices, setInvoices] = useState([]);
@@ -42,6 +45,7 @@ export default function Subscriptions() {
   const [loaded, setLoaded] = useState(false);
 
   const load = () => {
+    void refreshSendUsage();
     Promise.allSettled([
       get('/billing/subscription').then(r => { if (r && !Array.isArray(r)) setSub(r); }),
       get('/billing/usage').then(r => { if (r && !Array.isArray(r)) setUsage(r); }),
@@ -96,10 +100,12 @@ export default function Subscriptions() {
       </p>
     </section>
 
+    <SendUsageNote usage={sendUsage} stale={usageStale}/>
+
     {/* ── CYCLE USAGE vs ALLOWANCE ── */}
     <div className="grid" style={{ gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))', marginTop:18, alignItems:'start' }}>
       {[
-        { label:'Sends this cycle', value: usage?.used?.sends || 0, cap: limits.sends, sub:'Content emails sent · verification checks are separate' },
+        { label:'Sends this cycle', value: sendUsage?.used ?? usage?.used?.sends ?? 0, cap: sendUsage?.limit ?? limits.sends, sub:'Content emails sent · verification checks are separate' },
         { label:'Contacts', value: usage?.used?.contacts || 0, cap: limits.contacts },
         { label:'Seats in use', value: usage?.used?.seats || 0, cap: limits.seats },
         { label:'Verification credits', value: v.packBalance || 0, cap: null,

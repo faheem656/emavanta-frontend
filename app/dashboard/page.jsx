@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import {campaignStatusLabel,isCampaignRunning} from '../../lib/sending-status.mjs';
 import {startLivePolling} from '../../lib/live-polling.mjs';
 import { dashboardRead } from '../../lib/dashboard-reads';
 import { createQuietRefresh } from '../../lib/quiet-refresh.mjs';
@@ -206,7 +207,7 @@ export default function Overview(){
      </tr></thead><tbody>
      {campaigns.slice(0,5).map(c=><tr key={c._id}>
       <td><Link href={`/dashboard/campaigns/${c._id}`} style={{color:'inherit',fontWeight:600}}>{c.name}</Link></td>
-      <td><span className={`badge ${c.status==='running'?'ok':c.status==='paused'?'warn':''}`}>{c.status||'draft'}</span></td>
+      <td><span className={`badge ${isCampaignRunning(c.status)?'ok':c.status==='paused'?'warn':''}`}>{campaignStatusLabel(c.status)}</span></td>
       <td>{c.stats?.sent||0}</td><td>{c.stats?.opened||0}</td></tr>)}
      {!campaigns.length && <tr><td colSpan={4} className="empty">No campaigns yet</td></tr>}
     </tbody></table>

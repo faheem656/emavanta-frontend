@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { get, post, patch, del } from '../../../lib/api';
+import {automationStatusLabel,mergeLiveRows} from '../../../lib/sending-status.mjs';
+import {startLivePolling} from '../../../lib/live-polling.mjs';
+import { get, getStrict, post, patch, del } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
 import Modal from '../../../components/Modal';
 import Icon from '../../../components/Icon';
@@ -38,6 +40,8 @@ export default function Automation(){
   setLoading(false);
  };
  useEffect(() => { void load(); }, []);
+ useEffect(()=>{const live=startLivePolling({task:()=>getStrict('/sequences/live',{retry:false,probe:false}),onResult:r=>setRows(previous=>mergeLiveRows(previous,arr(r))),delay:()=>15000,
+  isVisible:()=>document.visibilityState!=='hidden',isOnline:()=>navigator.onLine!==false,events:window,visibilityEvents:document,immediate:false});return ()=>live.stop();},[]);
 
  const toggle = async sequence => {
   const status = sequence.status === 'active' ? 'paused' : 'active';
@@ -100,7 +104,7 @@ export default function Automation(){
 
   <div className="automation-toolbar">
    <div className="segmented" aria-label="Filter automations">
-    {[['all','All'],['draft','Draft'],['active','Active'],['paused','Paused']].map(([key,label])=>
+    {[['all','All'],['draft','Draft'],['active','Running'],['paused','Paused']].map(([key,label])=>
      <button key={key} className={filter===key?'active':''} onClick={()=>setFilter(key)}>{label} <span className="muted">{counts[key]}</span></button>)}
    </div>
    <label className="automation-search"><Icon name="search" size={15}/><input aria-label="Search automations" placeholder="Search workflows…" value={query} onChange={event=>setQuery(event.target.value)}/></label>
@@ -141,7 +145,7 @@ export default function Automation(){
      </div>
      <div className="automation-list-cell" role="cell">
       <span className="workflow-cell-label">Status</span>
-      <div className="automation-list-status"><span className={`badge ${status==='active'?'ok':status==='paused'?'warn':''}`}>{status}</span></div>
+      <div className="automation-list-status"><span className={`badge ${status==='active'?'ok':status==='paused'?'warn':''}`} title={status==='active'?'Enabled for future triggers; contacts may wait between steps.':undefined}>{automationStatusLabel(sequence)}</span></div>
       <span className="automation-list-count">{steps.length} step{steps.length===1?'':'s'} · created {sequence.createdAt && Number.isFinite(Date.parse(sequence.createdAt)) ? new Date(sequence.createdAt).toLocaleDateString() : '—'}</span>
      </div>
      <div className="automation-list-cell automation-list-action-cell" role="cell">

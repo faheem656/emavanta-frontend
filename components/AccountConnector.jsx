@@ -1,13 +1,16 @@
 'use client';
 import { Fragment, useEffect, useState } from 'react';
-import { get, post, del } from '../lib/api';
+import SmartMailboxConnect from './SmartMailboxConnect';
+import MicrosoftConnectCard from './MicrosoftConnectCard';
+import {microsoftResult,googleResult,validGoogleLaunch,validMicrosoftLaunch} from '../lib/microsoft-connection.mjs';
+import { get, getStrict, post, del } from '../lib/api';
 import { useToast } from './ToastProvider';
 import { notify } from '../lib/notify';
 import Icon from './Icon';
 import Modal from './Modal';
 
-const METHOD_LABEL = { smtp:'SMTP', esp_api:'ESP API key', google:'Google OAuth', microsoft:'Microsoft OAuth' };
-const TRACK_LABEL = { hostinger:'Hostinger', webhook:'Custom webhook', imap:'IMAP', pop3:'POP3', mailapi:'Mail API' };
+const METHOD_LABEL = { smtp:'SMTP', esp_api:'ESP API key', google:'Google OAuth', microsoft:'Microsoft connection' };
+const TRACK_LABEL = { google:'Gmail delivery reports', microsoft:'Microsoft delivery reports', hostinger:'Hostinger', webhook:'Custom webhook', imap:'IMAP', pop3:'POP3', mailapi:'Mail API' };
 /** Channels offered on NEW mailboxes. Webhook + Hostinger stay fully working
  *  for mailboxes that already have them (re-test, secret update) — they are just
  *  no longer offered for selection. */
@@ -22,7 +25,7 @@ const TRACK_HELP = {
 };
 const PRESETS = {
   gmail:   { label:'Gmail / Workspace', host:'smtp.gmail.com', port:587, imap:'imap.gmail.com', pop:'pop.gmail.com', note:'Use a 16-character App Password (Google Account → Security → App passwords).' },
-  outlook: { label:'Outlook / Microsoft 365', host:'smtp.office365.com', port:587, imap:'outlook.office365.com', pop:'outlook.office365.com', note:'Use an app password if your tenant requires modern auth.' },
+  outlook: { label:'Outlook / Microsoft 365', host:'smtp.office365.com', port:587, imap:'outlook.office365.com', pop:'outlook.office365.com', note:'Microsoft 365 and Outlook may reject password login even when the password is correct. Use the Microsoft connection tab for sign-in with Modern Authentication. App passwords do not replace OAuth.' },
   hostinger:{ label:'Hostinger Email', host:'smtp.hostinger.com', port:465, imap:'imap.hostinger.com', pop:'pop.hostinger.com', note:'Username = full email address; password = the MAILBOX password (hPanel → Emails → Manage → Password), NOT your hPanel account password. IMAP imap.hostinger.com:993 · SMTP smtp.hostinger.com:465 (or 587 STARTTLS).' },
   custom:  { label:'Custom domain', host:'', port:587, imap:'', pop:'', note:'Any SMTP server that accepts username + password.' }
 };
@@ -100,7 +103,9 @@ function TrackingFields({ method, cfg, setCfg }) {
 export default function AccountConnector() {
   const toast = useToast();
   const [accounts, setAccounts] = useState([]);
-  const [method, setMethod] = useState('smtp');
+  const [method, setMethod] = useState('smart');
+  const [smartReconnect,setSmartReconnect]=useState(null);
+  const [microsoftConfig,setMicrosoftConfig]=useState(null),[microsoftEmail,setMicrosoftEmail]=useState(''),[microsoftBusy,setMicrosoftBusy]=useState(''),[microsoftNotice,setMicrosoftNotice]=useState(null);
   const [preset, setPreset] = useState('gmail');
   const [form, setForm] = useState({ fromEmail:'', fromName:'', dailyCap:50, stream:'outreach' });
   const [creds, setCreds] = useState({ host:'smtp.gmail.com', port:587, secure:false, user:'', pass:'' });
@@ -121,7 +126,19 @@ export default function AccountConnector() {
   const [showWebhook, setShowWebhook] = useState('');       // account id with webhook details open
 
   const load = () => get('/accounts').then(r => setAccounts(Array.isArray(r) ? r : []));
-  useEffect(() => { load(); }, []);
+  const checkMicrosoftConfig = async () => {
+    setMicrosoftConfig(null);
+    try{const config=await getStrict('/accounts/microsoft/config',{retry:false,probe:false,cache:'no-store'});
+      if(typeof config?.available!=='boolean')throw new Error('Invalid configuration response');
+      setMicrosoftConfig(config);return config;
+    }catch{const config={available:false,code:'MICROSOFT_CHECK_FAILED',reason:'Could not reach the Microsoft setup check. Confirm the backend is running and the frontend API proxy points to the updated backend, then try again.'};setMicrosoftConfig(config);return config;}
+  };
+  useEffect(() => { load();
+    checkMicrosoftConfig();
+    const url=new URL(window.location.href),result=url.searchParams.get('microsoft');
+    const google=url.searchParams.get('google');if(google){setMethod('smart');setMicrosoftNotice(googleResult(google));url.searchParams.delete('google');window.history.replaceState({},'',url.pathname+url.search+url.hash);}
+    if(result){setMethod('microsoft');setMicrosoftNotice(microsoftResult(result));url.searchParams.delete('microsoft');window.history.replaceState({},'',url.pathname+url.search+url.hash);}
+  }, []);
 
   const applyPreset = key => {
     setPreset(key);
@@ -168,12 +185,25 @@ export default function AccountConnector() {
     return !!(c.host && c.user && c.pass);
   };
 
-  const oauth = async provider => {
-    try {
-      const r = await post('/accounts/oauth/start', { provider });
-      toast({ title:`${provider === 'google' ? 'Google' : 'Microsoft'} sign-in`, message:'OAuth window opened — approve access, then return here.', actions:[{ label:'Open', href:r.url }] });
-      window.open(r.url, '_blank', 'noopener');
-    } catch (e) { notify(toast, e); }
+  const connectMicrosoft = async account => {
+    if(microsoftBusy)return;
+    const email=account?.fromEmail||microsoftEmail.trim();setMicrosoftNotice(null);setMicrosoftBusy(account?._id||'new');
+    try{
+      const config=await checkMicrosoftConfig();
+      if(!config.available){setMethod('microsoft');setMicrosoftEmail(email);setMicrosoftBusy('');return;}
+      const response=await post('/accounts/microsoft/start',{email,...(account?._id?{accountId:account._id}:{})});
+      if(!validMicrosoftLaunch(response?.url))throw new Error('Microsoft returned an invalid connection link. Contact your Emavanta administrator.');
+      window.location.assign(response.url);
+    }catch(error){setMicrosoftBusy('');setMicrosoftNotice({tone:'warn',title:'Microsoft connection could not start',message:error.message||'Try again shortly.'});}
+  };
+
+  const connectGoogle = async account => {
+    if(microsoftBusy)return;setMicrosoftNotice(null);setMicrosoftBusy(account._id);
+    try{const config=await getStrict('/accounts/google/config',{retry:false,probe:false,cache:'no-store'});
+      if(!config.available){setMethod('smart');setSmartReconnect(account);setMicrosoftNotice({tone:'warn',title:'Google server setup required',message:'Use Smart Connect below to check provider setup. Your account history is retained.'});return;}
+      const response=await post('/accounts/google/start',{email:account.fromEmail,accountId:account._id});
+      if(!validGoogleLaunch(response?.url))throw new Error('Invalid Google sign-in link.');window.location.assign(response.url);
+    }catch(error){setMicrosoftNotice({tone:'warn',title:'Google connection could not start',message:error.message});}finally{setMicrosoftBusy('');}
   };
 
   const connect = async () => {
@@ -256,11 +286,15 @@ export default function AccountConnector() {
         <span className="badge ok">{active} active</span>
       </div>
 
+      {microsoftNotice&&<div className={`notice ${microsoftNotice.tone} ms-result`} role="status"><b>{microsoftNotice.title}</b><p>{microsoftNotice.message}</p></div>}
       <div className="method-tabs">
+        <button type="button" className={method==='smart'?'active':''} onClick={()=>setMethod('smart')}>✦ Smart Connect</button>
+        <button type="button" className={method==='microsoft'?'active':''} onClick={()=>setMethod('microsoft')}>▦ Microsoft</button>
         <button className={method === 'smtp' ? 'active' : ''} onClick={() => setMethod('smtp')}><Icon name="mail" size={14}/> SMTP</button>
         <button className={method === 'esp_api' ? 'active' : ''} onClick={() => setMethod('esp_api')}><Icon name="bolt" size={14}/> ESP API key</button>
       </div>
 
+      {method==='smart'?<SmartMailboxConnect onConnected={load} onManual={()=>setMethod('smtp')} reconnectAccount={smartReconnect} onReconnectDone={()=>setSmartReconnect(null)}/>:method==='microsoft'?<MicrosoftConnectCard available={microsoftConfig} email={microsoftEmail} onEmail={setMicrosoftEmail} onConnect={()=>connectMicrosoft()} onCheckSetup={checkMicrosoftConfig} busy={!!microsoftBusy}/>:<>
       <div className="grid" style={{ gridTemplateColumns:'1fr 1fr', marginTop:14 }}>
         <div><label>From address</label>
           <input placeholder="you@yourdomain.com" value={form.fromEmail} onChange={e => setForm({ ...form, fromEmail:e.target.value })}/></div>
@@ -281,7 +315,7 @@ export default function AccountConnector() {
           <div><label>Username / email</label><input autoComplete="off" value={creds.user} onChange={e => setCreds({ ...creds, user:e.target.value })} placeholder="you@yourdomain.com"/></div>
           <div><label>Password or app password</label><input type="password" autoComplete="new-password" value={creds.pass} onChange={e => setCreds({ ...creds, pass:e.target.value })} placeholder="••••••••"/></div>
         </div>
-        <div className="notice" style={{ marginTop:12 }}><b>{PRESETS[preset].label}:</b> {PRESETS[preset].note}</div>
+        <div className="notice" style={{ marginTop:12 }}><b>{PRESETS[preset].label}:</b> {PRESETS[preset].note}{preset==='outlook'&&<button type="button" className="btn secondary sm" style={{marginTop:10}} onClick={()=>{setMicrosoftEmail(form.fromEmail);setMethod('microsoft');}}>Use Connect with Microsoft</button>}</div>
         <label className="check-row"><input type="checkbox" checked={!!creds.skipTest} onChange={e => setCreds({ ...creds, skipTest:e.target.checked })}/>
           Save now and test the connection later (account stays <b>pending verification</b> until it passes)</label>
       </>}
@@ -321,11 +355,12 @@ export default function AccountConnector() {
       </div>
       {!trackingReady() && <p className="muted" style={{ marginTop:8, fontSize:12 }}>Complete the {TRACK_LABEL[trackMethod]} tracking fields to run the test.</p>}
       {busy === 'connect' && method === 'smtp' && <p className="muted" style={{ marginTop:8, fontSize:12 }}>Opening a real connection to {creds.host}:{creds.port} and verifying {TRACK_LABEL[trackMethod]} tracking…</p>}
+      </>}
     </div>
 
     <div className="card table-card" style={{ marginTop:16, padding:18 }}>
       <div className="mini-row"><h2 style={{ margin:0 }}>Connected accounts</h2><span className="badge">{accounts.length}</span></div>
-      <table><thead><tr><th>From</th><th>Method</th><th>Tracking</th><th>Status</th><th></th></tr></thead><tbody>
+      <div className="connected-accounts-scroll" role="region" aria-label="Connected mailboxes — scroll horizontally for actions" tabIndex={0}><table><thead><tr><th>From</th><th>Method</th><th>Tracking</th><th>Status</th><th></th></tr></thead><tbody>
         {accounts.map(a => <Fragment key={a._id}>
           <tr>
           <td><div><b style={{ fontSize:13 }}>{a.fromEmail}</b><div className="muted" style={{ fontSize:11 }}>{a.fromName || a.smtpHost || '—'}</div></div></td>
@@ -356,9 +391,12 @@ export default function AccountConnector() {
                 {testing === a._id ? 'Sending…' : 'Send test'}</button>
               {a.tracking && <button className="btn secondary sm" onClick={() => testTracking(a)} disabled={trackTesting === a._id}>
                 {trackTesting === a._id ? 'Testing…' : 'Test tracking'}</button>}
-              {a.tracking && ['imap','pop3','mailapi','hostinger'].includes(a.tracking.method) && <button className="btn ghost sm" disabled={trackTesting === a._id} onClick={() => syncTracking(a)}>Sync bounces</button>}
+              {a.tracking && ['imap','pop3','mailapi','hostinger','microsoft','google'].includes(a.tracking.method) && <button className="btn ghost sm" disabled={trackTesting === a._id} onClick={() => syncTracking(a)}>Sync bounces</button>}
               {(a.tracking?.method==='webhook'||a.tracking?.method==='hostinger') && <button className="btn ghost sm" onClick={()=>setShowWebhook(showWebhook===a._id?'':a._id)}>Webhook URL</button>}
-              <button className="btn ghost sm" onClick={() => startEditTracking(a)}>Update tracking</button>
+              {!['microsoft','google'].includes(a.authMethod)&&<button className="btn ghost sm" onClick={() => startEditTracking(a)}>Update tracking</button>}
+              {a.authMethod==='google'&&<button className="btn secondary sm" disabled={!!microsoftBusy} onClick={()=>connectGoogle(a)}>Reconnect Google</button>}
+              {a.authMethod==='smtp'&&<button className="btn ghost sm" onClick={()=>{setMethod('smart');setSmartReconnect(a);window.scrollTo({top:0,behavior:'smooth'});}}>Smart reconnect</button>}
+              {(a.authMethod==='microsoft'||/office365|outlook/i.test(a.smtpHost||''))&&<button className="btn secondary sm" disabled={!!microsoftBusy} onClick={()=>connectMicrosoft(a)} title="Sign in as this same primary mailbox; account history is retained">{microsoftBusy===a._id?'Opening Microsoft…':a.authMethod==='microsoft'?'Reconnect Microsoft':'Connect with Microsoft'}</button>}
               {a.status === 'reauth_required' && a.authMethod === 'smtp' &&
                 <button className="btn sm" onClick={() => { setReconId(a._id); setReconPass(''); }}>Reconnect</button>}
               <button className="btn ghost sm" onClick={() => setConfirmDel(a)}>Disconnect</button>
@@ -394,7 +432,7 @@ export default function AccountConnector() {
           </td></tr>}
         </Fragment>)}
         {!accounts.length && <tr><td colSpan={5} className="empty">No accounts connected yet</td></tr>}
-      </tbody></table>
+      </tbody></table></div>
     </div>
 
     {confirmDel && <Modal title={`Disconnect ${confirmDel.fromEmail}?`} onClose={()=>setConfirmDel(null)}

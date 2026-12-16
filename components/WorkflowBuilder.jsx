@@ -1,4 +1,5 @@
 'use client';
+import {automationStatusLabel} from '../lib/sending-status.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -168,7 +169,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
         <input className="wizard-name" placeholder="Name this automation" value={meta.name}
           onChange={e => { setMeta({ ...meta, name:e.target.value }); setDirty(true); }} />
         {dirty && <span className="badge warn">unsaved</span>}
-        <span className={`badge ${meta.status === 'active' ? 'ok' : 'warn'}`}>{meta.status}</span>
+        <span className={`badge ${meta.status === 'active' ? 'ok' : 'warn'}`}>{automationStatusLabel({...meta,executionEnabled:saved?.status===meta.status?saved.executionEnabled:undefined})}</span>
       </div>
       <div className="row">
         <button className="btn ghost sm" onClick={() => save({ stay:true })} disabled={busy === 'save'}>
@@ -346,7 +347,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
         <label style={{ marginTop:12 }}>Status</label>
         <div className="segmented">
           {['draft', 'paused', ...(saved?['active']:[])].map(s => <button key={s} className={meta.status === s ? 'active' : ''}
-            onClick={() => { setMeta({ ...meta, status:s }); setDirty(true); }}>{s}</button>)}
+            onClick={() => { setMeta({ ...meta, status:s }); setDirty(true); }}>{s==='active'?'Running':s}</button>)}
         </div>
 
         <div className="divider" />

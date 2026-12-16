@@ -11,6 +11,7 @@ import { Bars } from '../../../../components/Charts';
 import { useToast } from '../../../../components/ToastProvider';
 import { notify } from '../../../../lib/notify';
 import { timezoneGroups, timezoneLabel } from '../../../../lib/timezones.mjs';
+import {campaignStatusLabel} from '../../../../lib/sending-status.mjs';
 import {startLivePolling,detailLiveDelay,mergeLiveCampaign} from '../../../../lib/live-polling.mjs';
 import { startCampaignPolling } from '../../../../lib/campaign-polling.mjs';
 
@@ -193,7 +194,7 @@ export default function CampaignDetail(){
  if (!loaded) return <PageSkeleton kind="campaign-detail" />;
 
  return <>
-  <PageHead title={c.name || 'Campaign details'} subtitle={`${c.stream || 'campaign'} · ${c.status || 'loading'} · ${data.recipients||0} recipients`}
+  <PageHead title={c.name || 'Campaign details'} subtitle={`${c.stream || 'campaign'} · ${campaignStatusLabel(c.status || 'loading')} · ${data.recipients||0} recipients`}
    actions={<div className="row"><Link className="btn secondary sm" href="/dashboard/campaigns"><Icon name="chevron" size={14}/> Back</Link>
     <button className="btn ghost sm" disabled={busy} onClick={load}>Refresh stats</button>
     <button className="btn ghost sm" disabled={busy} onClick={syncBounces}>Sync delivery reports</button>
@@ -262,7 +263,7 @@ export default function CampaignDetail(){
   {!!data.reviewNeeded?.length && <div className="notice warn" role="alert"><b>Delivery needs review</b><p>Some sends have an uncertain outcome. Check the sending provider and mailbox history before trying again; an email may already have been accepted. Showing up to 50 recipients.</p><ul>{data.reviewNeeded.map(r=><li key={r.id}>{r.email} · {r.status==='sending'?'send interrupted':'outcome unknown'}</li>)}</ul><button className="btn secondary sm" onClick={load}>Refresh status</button></div>}
 
   <div className="detail-funnel card luxe-card">
-   <div className="mini-row"><h2 style={{margin:0}}>Delivery funnel</h2><span className="badge ok">{c.status||'—'}</span></div>
+   <div className="mini-row"><h2 style={{margin:0}}>Delivery funnel</h2><span className="badge ok">{campaignStatusLabel(c.status)}</span></div>
    <div className="funnel-bar"><i style={{width:`${Math.min(100,p.progress||0)}%`}}/></div>
    <div className="muted" style={{fontSize:11,marginTop:6}}>{p.progress||0}% of audience {c.status==='completed' ? 'processed — campaign complete' : 'handed to sending'} · {c.sendMode === 'blast' ? 'blast mode — sends at plan speed' : 'human cadence always on'}</div>
   </div>
@@ -411,7 +412,7 @@ export default function CampaignDetail(){
   </div>
 
   <div className="grid" style={{gridTemplateColumns:'1.25fr .75fr',marginTop:16}}>
-   <div className="card luxe-card"><div className="mini-row"><h2>Activity</h2><span className="badge">last 7 days</span></div>
+   <div className="card luxe-card"><div className="mini-row"><h2>Activity</h2><span className={`badge ${liveStale?'warn':'ok'}`}>{liveStale?'Reconnecting':'Live'} · 7 days · UTC</span></div>
     {days.length?<Bars data={days}/>:<div className="empty">No activity yet.</div>}
    </div>
    <div className="card luxe-card"><h2>Deliverability signals</h2>
@@ -428,7 +429,7 @@ export default function CampaignDetail(){
 
 
   {Object.keys(data.byAccount||{}).length>0 && <div className="card luxe-card" style={{marginTop:16}}>
-   <h2>Account performance</h2>
+   <div className="mini-row"><h2>Account performance</h2><span className={`badge ${liveStale?'warn':'ok'}`}>{liveStale?'Reconnecting':'Live'}</span></div>
    <div className="table-card"><table><thead><tr><th>Account</th><th>Sent</th><th>Delivered (est.)</th><th>Opened</th><th>Clicked</th><th>Bounced</th></tr></thead><tbody>
     {Object.entries(data.byAccount).map(([name,v])=><tr key={name}><td><b>{name}</b></td><td>{v.sent||0}</td><td>{v.delivered||0}</td>
      <td>{v.opened||0}</td><td>{v.clicked||0}</td><td>{v.bounced||0}</td></tr>)}

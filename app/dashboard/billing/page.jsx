@@ -1,6 +1,8 @@
 
 'use client';
 
+import {useSendUsage} from '../../../lib/use-send-usage';
+import SendUsageNote from '../../../components/SendUsageNote';
 import { useEffect, useState } from 'react';
 import { get, post } from '../../../lib/api';
 import PlanCards from '../../../components/PlanCards';
@@ -123,6 +125,7 @@ export default function Billing() {
   const toast = useToast();
 
   const [usage, setUsage] = useState(null);
+  const {sendUsage,stale:usageStale,refresh:refreshSendUsage}=useSendUsage(usage);
   const [alerts, setAlerts] = useState(null);
   const [invoices, setInvoices] = useState([]);
 
@@ -144,6 +147,7 @@ export default function Billing() {
   ----------------------------------------------------- */
 
   const load = () => {
+    void refreshSendUsage();
     Promise.allSettled([
       get('/billing/usage')
         .then(setUsage),
@@ -289,8 +293,10 @@ export default function Billing() {
      DERIVED SUBSCRIPTION DATA
   ----------------------------------------------------- */
 
-  const pct = alerts?.pct || 0;
   const limits = sub?.limits || {};
+  const sendLimit=sendUsage?.limit ?? limits.sends;
+  const sendUsed=sendUsage?.used ?? usage?.used?.sends ?? 0;
+  const pct=sendLimit>0?Math.round(sendUsed/sendLimit*1000)/10:0;
   const seats = limits.seats;
 
   const billingInterval = getBillingInterval(sub?.interval);
@@ -468,10 +474,11 @@ export default function Billing() {
 
         <div className="card">
           <h2>Current usage</h2>
+          <SendUsageNote usage={sendUsage} stale={usageStale} compact/>
 
           <div className="mini-row">
             <b style={{ textTransform: 'capitalize' }}>
-              {alerts?.level || 'ok'}
+              {sendLimit===-1?'Unlimited':pct>=100?'At allowance':pct>=80?'Approaching allowance':'Within allowance'}
             </b>
 
             <span className="muted">
@@ -500,7 +507,7 @@ export default function Billing() {
             {['sends', 'contacts', 'seats'].map(key => (
               <div key={key}>
                 <div className="stat-label">
-                  {key}
+                  {key==='sends'?'Sends this cycle':key}
                 </div>
 
                 <div
@@ -509,7 +516,7 @@ export default function Billing() {
                     fontWeight: 700
                   }}
                 >
-                  {usage?.used?.[key] || 0}
+                  {Number(key==='sends'?(sendUsage?.used ?? usage?.used?.sends ?? 0):(usage?.used?.[key]||0)).toLocaleString()}
 
                   <span
                     className="muted"
@@ -519,7 +526,7 @@ export default function Billing() {
                     }}
                   >
                     {' / '}
-                    {fmt(limits[key])}
+                    {fmt(key==='sends'?(sendUsage?.limit ?? limits[key]):limits[key])}
                   </span>
                 </div>
               </div>
