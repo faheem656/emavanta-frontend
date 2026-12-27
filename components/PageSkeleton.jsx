@@ -12,7 +12,7 @@ const Buttons=({n=2})=><Row>{times(n,i=><Bone key={i} w={i?120:98} h={36}/>)}</R
 const Tabs=({n=4})=><div className="ps-tabs">{times(n,i=><Bone key={i} w={88} h={32}/>)}</div>;
 const Kpis=({n=4})=><Grid n={n} className="ps-kpis">{times(n,i=><Panel key={i}><Row><Bone w={30} h={30} round/><Bone w={46} h={18}/></Row><Bone w="55%" h={9}/><Bone w="38%" h={28}/><Bone w="74%" h={8}/></Panel>)}</Grid>;
 const Chart=({donut=false})=><Panel className="ps-chart"><Bone w="48%" h={15}/>{donut?<div className="ps-donut"/>:<div className="ps-chart-plot">{times(9,i=><Bone key={i} w="7%" h={35+(i*29)%115}/>)}</div>}<Lines n={1}/></Panel>;
-export const SkeletonTable=({rows=5,columns=5})=><div className="ps-table" aria-hidden="true"><div className="ps-table-row ps-table-heading" style={{'--ps-cols':columns}}>{times(columns,i=><Bone key={i} w="60%" h={9}/>)}</div>{times(rows,i=><div className="ps-table-row" key={i} style={{'--ps-cols':columns}}>{times(columns,j=><Bone key={j} w={j?'68%':'90%'} h={11}/>)}</div>)}</div>;
+export const SkeletonTable=({rows=5,columns=5})=><div className="ps-table" aria-hidden="true"><div className="ps-table-row ps-table-heading" style={{'--ps-cols':columns,'--ps-mobile-cols':Math.min(3,columns)}}>{times(columns,i=><Bone key={i} w="60%" h={9}/>)}</div>{times(rows,i=><div className="ps-table-row" key={i} style={{'--ps-cols':columns,'--ps-mobile-cols':Math.min(3,columns)}}>{times(columns,j=><Bone key={j} w={j?'68%':'90%'} h={11}/>)}</div>)}</div>;
 const TablePanel=({rows=5,columns=5,toolbar=false})=><Panel>{toolbar&&<Toolbar/>}<SkeletonTable rows={rows} columns={columns}/></Panel>;
 const Toolbar=()=> <Row><Bone w="42%" h={36}/><Bone w={105} h={36}/><Bone w={82} h={36}/></Row>;
 const List=({n=4,preview=false})=><div className="ps-list">{times(n,i=><Panel key={i}>{preview&&<Bone h={110}/>}<Row><Bone w={32} h={32} round/><div className="ps-grow"><Bone w="62%" h={12}/><div className="ps-gap"/><Bone w="84%" h={8}/></div><Bone w={64} h={23}/></Row>{preview&&<Lines n={2}/>}</Panel>)}</div>;
@@ -29,7 +29,7 @@ function Shape({kind}){
  case 'campaign-detail':return <><Panel><Lines n={2}/></Panel><Panel><Bone w="30%" h={15}/><Lines/></Panel><Plan/><Panel><Bone w="35%" h={16}/><Bone h={10}/><Lines n={1}/></Panel><Grid n={2}><FormPanel n={2}/><FormPanel n={2}/></Grid><Kpis n={4}/><Grid n={2}><Chart/><TablePanel rows={4} columns={4}/></Grid></>;
  case 'campaign-list':return <><Panel className="ps-banner"><Bone w="45%" h={25}/><Lines n={2}/><Buttons/></Panel><Toolbar/><TablePanel rows={6} columns={7}/></>;
  case 'contacts':return <><Kpis n={3}/><div className="ps-contacts"><Panel><Bone w="55%" h={17}/><Bone h={35}/><List n={5}/></Panel><div className="ps-stack"><Toolbar/><Tabs n={5}/><TablePanel rows={7} columns={7}/></div></div></>;
- case 'accounts':return <><Panel><Tabs n={3}/><Grid n={2}><div className="ps-stack"><Bone w="48%" h={18}/><Fields n={4}/></div><div className="ps-stack"><Bone w="53%" h={18}/><Fields n={4}/></div></Grid><Buttons/></Panel><TablePanel rows={4} columns={5}/></>;
+ case 'accounts':return <><Panel><Tabs n={4}/><div className="ps-smart-connect"><Row><Bone w={42} h={42} round/><div className="ps-grow"><Bone w="40%" h={9}/><div className="ps-gap"/><Bone w="76%" h={23}/></div></Row><Lines n={2}/><div className="ps-smart-steps">{times(3,i=><Bone key={i} h={15}/>)}</div><Bone w={110} h={10}/><Row><Bone w="75%" h={44}/><Bone w={105} h={44}/></Row><Lines n={1}/></div></Panel><Panel><Bone w={165} h={18}/><SkeletonTable rows={4} columns={5}/></Panel></>;
  case 'billing':return <><Plan/><Kpis n={3}/><Tabs n={2}/><Grid n={4}>{times(4,i=><Panel key={i}><Bone w="60%" h={18}/><Bone w="65%" h={35}/><Lines n={5}/><Bone h={38}/></Panel>)}</Grid><TablePanel rows={4} columns={4}/></>;
  case 'subscriptions':return <><Plan/><Grid n={3}>{times(3,i=><Panel key={i}><Bone w="58%" h={14}/><Bone w="42%" h={27}/><Lines/><Bone h={8}/></Panel>)}</Grid><TablePanel rows={4} columns={5}/></>;
  case 'verification':return <><Kpis n={2}/><Panel><Bone w="45%" h={16}/><Lines n={1}/><Toolbar/></Panel><Tabs n={5}/><Grid n={3}>{times(6,i=><Panel key={i}><Bone w="68%" h={11}/><Bone w="38%" h={24}/></Panel>)}</Grid><Toolbar/><TablePanel rows={6} columns={6}/></>;
@@ -40,6 +40,7 @@ function Shape({kind}){
  case 'campaign-edit':return <><FormPanel n={4}/><Grid n={2}><FormPanel n={4}/><FormPanel n={2} large/></Grid><Panel><Lines n={2}/><Buttons/></Panel></>;
  case 'workflow-editor':return <Workflow/>;
  case 'automation-list':return <><Panel><Lines n={2}/></Panel><Tabs n={4}/><Toolbar/><List n={5}/></>;
+ case 'form-editor':return <><Panel><Row><Bone w={120} h={18}/><Buttons/></Row></Panel><Tabs n={6}/><Grid n={2}><FormPanel n={4} large/><FormPanel n={3}/></Grid></>;
  case 'forms':return <><Panel className="ps-banner"><Bone w="50%" h={28}/><Lines/><Buttons/></Panel><div className="ps-forms"><Panel><Toolbar/><List n={4}/></Panel><Panel><Tabs n={3}/><Grid n={2}><FormPanel n={4}/><div className="ps-stack"><Bone h={175}/><Lines n={4}/></div></Grid></Panel></div></>;
  case 'crm':return <Grid n={4} className="ps-kanban">{times(4,i=><Panel key={i}><Row><Bone w="55%" h={17}/><Bone w={25} h={22}/></Row><List n={i%2?2:3}/></Panel>)}</Grid>;
  case 'imports':return <FormPanel n={0} large/>;
@@ -73,8 +74,9 @@ export default function PageSkeleton({kind,path,showHeader=true,embedded=false})
  kind=kind||skeletonForPath(path);const label=SKELETON_LABELS[kind]||'Page';
  const isPublic=['home','features','feature','pricing','about','contact','status','changelog','guide-hub','guide','legal'].includes(kind);
  const auth=['signin','signup','forgot-password','reset-password','verify-email','invite','hosted-form'].includes(kind);
- return <div className={`page-skeleton ps-root ps-${kind} ${isPublic?'ps-public container':''} ${auth?'ps-auth-root':''}`} role="status" aria-label={`Loading ${label}`} aria-busy="true" data-skeleton={kind}>
+ return <div className={`page-skeleton ps-root ps-${kind} ${isPublic?'ps-public container':''} ${auth?'ps-auth-root':''} ${embedded?'ps-embedded':''}`} role="status" aria-label={`Loading ${label}`} aria-busy="true" data-skeleton={kind}>
   <span className="ps-sr-only">Loading {label}…</span>
+  <div className="ps-loading-caption" aria-hidden="true"><i/> Loading {label.toLowerCase()}…</div>
   <div aria-hidden="true" className="ps-stack">
    {showHeader&&!isPublic&&!auth&&!embedded&&<div className="ps-head"><div className="ps-stack"><Bone w={190} h={25}/><Bone w={300} h={10}/></div><Buttons/></div>}
    <Shape kind={kind}/>

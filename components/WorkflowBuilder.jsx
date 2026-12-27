@@ -164,7 +164,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
     <div className="wizard-topbar">
       <div className="row">
         <Link className="icon-btn" href="/dashboard/automation" title="Back to automations"><Icon name="chevron" size={16} /></Link>
-        <img className="wizard-logo" src="/emavanta-logo.webp" alt="Emavanta" />
+        <img className="wizard-logo" src="/brand/r76/emavanta-lockup-light.svg" alt="Emavanta" />
         <span className="wizard-divider" />
         <input className="wizard-name" placeholder="Name this automation" value={meta.name}
           onChange={e => { setMeta({ ...meta, name:e.target.value }); setDirty(true); }} />

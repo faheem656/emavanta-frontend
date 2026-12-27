@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { get, post, del } from '../../../lib/api';
+import PayloadProtectionSummary from '../../../components/PayloadProtectionSummary';
+import DataProtectionSummary from '../../../components/DataProtectionSummary';
 import PageHead from '../../../components/PageHead';
 import PageSkeleton from '../../../components/PageSkeleton';
 import Icon from '../../../components/Icon';
@@ -64,6 +66,8 @@ export default function Security(){
   <PageHead title="Security" subtitle="Two-factor authentication, active sessions and password protection"
    actions={<Link className="btn sm" href="/dashboard/settings"><Icon name="shield" size={15}/> 2FA &amp; workspace</Link>}/>
 
+  <PayloadProtectionSummary/>
+  <DataProtectionSummary/>
   <div className="stat-strip">
    <div className="card luxe-card"><div className="stat-label">Two-factor auth</div>
     <div className="stat" style={{color:mfa.enabled?'#0f9d6e':'#b98118'}}>{mfa.enabled?'On':'Off'}</div>
@@ -71,13 +75,13 @@ export default function Security(){
     {!mfa.enabled && <Link className="btn ghost sm" href="/dashboard/settings">Enable now</Link>}</div>
    <div className="card luxe-card"><div className="stat-label">Active sessions</div>
     <div className="stat">{active.length}</div>
-    <p className="muted">Persistent sign-in · updates every 15s ({tick>0?'refreshing':'auto'})</p></div>
+    <p className="muted">Review devices signed in to your workspace</p></div>
   </div>
 
   <div className="grid" style={{gridTemplateColumns:'1.5fr 1fr',alignItems:'start',marginTop:16}}>
    <div className="card luxe-card" style={{padding:18}}>
     <div className="mini-row"><div><h2 style={{margin:0}}>Sessions</h2>
-      <p className="muted" style={{margin:'4px 0 0'}}>Sessions expire at the time shown; set SESSION_TTL_DAYS in backend/.env (default 30; e.g. 2 or 30 days, range 1–365). Restart the backend after changing it. Logout or owner/admin revocation ends them sooner.</p></div>
+      <p className="muted" style={{margin:'4px 0 0'}}>Sessions expire at the time shown. Sign out a device you no longer use; contact your administrator if you notice an unfamiliar session.</p></div>
      <button className="btn ghost sm" onClick={revokeAll} disabled={!canManage||busy==='all'}>
       <Icon name="shield" size={14}/> {busy==='all'?'Working…':'Sign out others'}</button></div>
     <table style={{marginTop:12}}><thead><tr><th>Device</th><th>IP</th><th>Signed in</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>

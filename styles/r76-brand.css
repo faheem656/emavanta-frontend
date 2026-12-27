@@ -1,0 +1,36 @@
+/* R76 identity: selected E/V ribbon mark + outlined serif wordmark.
+   Asset variants carry their real colors; never recolor the gold with CSS filters. */
+body.premium-r75 .mkt .marketing-header .logo-wordmark{width:184px;height:auto;max-width:100%;max-height:none;filter:none;object-fit:contain}
+body.premium-r75 .mkt .footer .logo-wordmark{width:200px;height:auto;max-width:100%;max-height:none;filter:none;opacity:1}
+body.premium-r75 .mkt .au-brand img{width:224px;height:auto;max-width:100%;filter:none;object-fit:contain}
+body.premium-r75 .mkt .iv-brand img{width:208px;height:auto;max-width:100%;filter:none;object-fit:contain}
+body.premium-r75 .shell .brand-wordmark{width:184px;height:auto;max-width:100%;filter:none;opacity:1;object-fit:contain}
+body.premium-r75 .shell .brand-row{min-height:46px}
+body.premium-r75 .shell .brand-row>.logo-mark{background:transparent;border:0;border-radius:0;box-shadow:none;width:36px;height:36px;overflow:visible}
+body.premium-r75 .shell .brand-row>.logo-mark img{padding:0;object-fit:contain;filter:none}
+body.premium-r75 .session-logo img.r76-session-wordmark{width:208px;height:auto;max-width:100%;object-fit:contain;filter:none}
+body.premium-r75 .wizard-logo{width:158px;height:auto;object-fit:contain;filter:none}
+body.premium-r75 .review-hero>img{width:184px;height:auto;max-width:100%;object-fit:contain;filter:none}
+@media(max-width:620px){body.premium-r75 .mkt .marketing-header .logo-wordmark{width:162px}body.premium-r75 .mkt .au-brand img{width:208px}}
+@media(prefers-reduced-motion:reduce){body.premium-r75 .session-logo img{animation:none}}
+
+/* Loading remains CSS-only, with the same timing, text and reduced-motion controls. */
+body.premium-r75 .session-screen{background:radial-gradient(ellipse at 50% 0,#304942,transparent 68%),#13282b;color:#233c36}
+body.premium-r75 .session-orb-one{border-color:#b79b6033;box-shadow:0 0 0 66px #b79b6006,0 0 0 130px #b79b6004}
+body.premium-r75 .session-orb-two{background:#b79b600b}
+body.premium-r75 .session-screen .session-card{background:#faf9f5;border-color:#d8cbae;border-radius:22px;box-shadow:0 24px 80px #0002}
+body.premium-r75 .session-screen .session-center{background:#f0ebdf;color:#7b6338;box-shadow:inset 0 1px #fff,0 8px 20px #13282b08;border-radius:22px}
+body.premium-r75 .session-center img.r76-session-mark{width:48px;height:auto;object-fit:contain;filter:none}
+body.premium-r75 .session-screen svg.session-ring{filter:drop-shadow(0 4px 5px #b79b6012)}
+body.premium-r75 .session-ring circle:first-child{stroke:#e6dfcf}
+body.premium-r75 .session-ring circle.session-spinner-arc{stroke:#a58b50}
+body.premium-r75 .session-ring circle:last-child{fill:#b79b60;stroke:#faf9f5}
+body.premium-r75 .session-screen .session-ring-alt{border-color:#d8cbae;border-right-color:#a58b50}
+body.premium-r75 .session-screen .session-eyebrow{color:#816a3d}
+body.premium-r75 .session-dot{color:#9a7f45}
+body.premium-r75 .session-screen .session-card p,body.premium-r75 .session-screen .session-bottom{color:#627269}
+body.premium-r75 .session-progress{background:#eae5d9}
+body.premium-r75 .session-progress i{background:linear-gradient(90deg,#d7c698,#a58b50)}
+body.premium-r75 .session-working i{background:#9a7f45}
+body.premium-r75 .session-screen .session-card .session-slow{border-top-color:#e4decd}
+@media(forced-colors:active){body.premium-r75 .session-screen .session-card,body.premium-r75 .session-screen .session-center{border:1px solid CanvasText}body.premium-r75 .session-ring circle:first-child{stroke:CanvasText}body.premium-r75 .session-ring circle.session-spinner-arc{stroke:Highlight}body.premium-r75 .session-progress i{background:Highlight}}

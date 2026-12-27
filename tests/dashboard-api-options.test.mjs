@@ -22,3 +22,9 @@ test('R49 verification/sending writes are still never automatically retried',asy
  globalThis.fetch=async()=>{calls++;throw Error('network');};
  try{await assert.rejects(post('/contacts/verify',{contactIds:['test']}));assert.equal(calls,1);}finally{globalThis.fetch=original;}
 });
+
+test('R63 per-request timeout controls the signal, not fetch options or retry defaults',async()=>{
+ const original=globalThis.fetch;let calls=0;
+ globalThis.fetch=async(path,options)=>{calls++;assert.equal('timeoutMs' in options,false);assert.ok(options.signal);assert.equal(options.signal.aborted,false);return {ok:true,status:200,text:async()=>JSON.stringify({user:{id:'test-user'}})};};
+ try{const response=await getStrict('/auth/me',{timeoutMs:8000,retry:false,probe:false});assert.equal(response.user.id,'test-user');assert.equal(calls,1);}finally{globalThis.fetch=original;}
+});

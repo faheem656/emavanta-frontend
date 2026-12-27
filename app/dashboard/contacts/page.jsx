@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { get, post, patch, del } from '../../../lib/api';
+import { get, getStrict, post, patch, del } from '../../../lib/api';
+import ContactListRail from '../../../components/ContactListRail';
 import PageHead from '../../../components/PageHead';
 import Modal from '../../../components/Modal';
 import FullPageDialog from '../../../components/FullPageDialog';
@@ -22,11 +23,11 @@ export default function Contacts(){
  const [items,setItems] = useState([]);
  const [lists,setLists] = useState([]);
  const [search,setSearch] = useState('');
+ const [searchMode,setSearchMode] = useState('substring');
  const [listFilter,setListFilter] = useState('');
  const [email,setEmail] = useState('');
  const [name,setName] = useState('');
  const [company,setCompany] = useState('');
- const [newList,setNewList] = useState('');
  const [renameId,setRenameId] = useState('');
  const [renameValue,setRenameValue] = useState('');
  const [bulk,setBulk] = useState('');
@@ -48,17 +49,19 @@ export default function Contacts(){
  const [contactsLoading,setContactsLoading] = useState(true);
  const [page,setPage] = useState(0),[total,setTotal]=useState(0),[selected,setSelected]=useState([]),[targetList,setTargetList]=useState(''),[actionBusy,setActionBusy]=useState(false);
  const [verifFilter,setVerifFilter]=useState('');   // '' | UNVERIFIED | status
+ const [statsError,setStatsError]=useState('');
  const [vStats,setVStats]=useState(null);          // GET /contacts/verification-stats
  const [verifyBusy,setVerifyBusy]=useState(false);
  const [detail,setDetail]=useState(null);          // contact-detail slide-over
  const [detailData,setDetailData]=useState(null);
  const [detailBusy,setDetailBusy]=useState(false);
  const [exporting,setExporting]=useState(false);
+ const [loadError,setLoadError]=useState('');
 
  const loadStats = () => {
   const epoch=loadEpoch.current;
   const query=new URLSearchParams({...(listFilter?{listId:listFilter}:{}),...(search?{search}:{})});
-  return get(`/contacts/verification-stats?${query}`).then(r=>{if(epoch===loadEpoch.current)setVStats(r);}).catch(()=>{});
+  return getStrict('/contacts/verification-stats'+(query.size?'?'+query.toString():'')).then(r=>{if(epoch===loadEpoch.current){setVStats(r);setStatsError('');}}).catch(()=>{if(epoch===loadEpoch.current){setVStats(null);setStatsError('Verification counts are temporarily unavailable.');}});
  };
 
  const load = async () => {
@@ -66,11 +69,13 @@ export default function Contacts(){
   try {
    const query = new URLSearchParams({limit:'100',skip:String(page*100),...(search ? {search}:{}),...(listFilter ? {listId:listFilter}:{}),
      ...(verifFilter ? {verification:verifFilter}:{})});
-   const [c,l] = await Promise.all([get(`/contacts?${query}`), get('/contacts/lists')]);
+   const [c,l] = await Promise.all([getStrict(`/contacts?${query}`), getStrict('/contacts/lists')]);
    if(epoch !== loadEpoch.current)return;
+   setLoadError('');
+   setSearchMode(c.searchMode || 'substring');
    setItems(arr(c)); setTotal(c.total ?? arr(c).length); setLists(arr(l));
    loadStats();
-  } catch(e) { if(epoch===loadEpoch.current)notify(toast, e); } finally { if(epoch===loadEpoch.current)setContactsLoading(false); }
+  } catch(e) { if(epoch===loadEpoch.current){setLoadError(e.message||'Could not load contacts.');notify(toast, e);} } finally { if(epoch===loadEpoch.current)setContactsLoading(false); }
  };
  useEffect(() => { ++loadEpoch.current; setContactsLoading(true); setVStats(null); setItems([]); setSelected([]); const timer=setTimeout(load,250); return ()=>clearTimeout(timer); }, [search,listFilter,verifFilter,page]);
  useEffect(() => { setSelected([]); }, [search,listFilter,verifFilter,page]);
@@ -91,11 +96,6 @@ export default function Contacts(){
   } catch(e){ notify(toast,e); } finally { setVerifyBusy(false); }
  };
 
- const createList = async () => {
-  if (newList.trim().length < 2) { toast('List name must be at least 2 characters','warn'); return; }
-  try { await post('/contacts/lists',{name:newList.trim()}); setNewList(''); toast('List created'); load(); }
-  catch(e){ notify(toast, e); }
- };
  const saveRename = async id => {
   if (renameValue.trim().length < 2) { setRenameId(''); return; }
   try { await patch(`/contacts/lists/${id}`,{name:renameValue.trim()}); setRenameId(''); toast('List renamed'); load(); }
@@ -202,8 +202,8 @@ export default function Contacts(){
  };
 
  return <>
-  <PageHead title="Contacts" subtitle="Choose a list, then filter by the exact saved verification result."
-   actions={<div className="row"><input aria-label="Search contacts in the selected list" placeholder="Search selected list…" value={search} onChange={e=>{setPage(0);setSearch(e.target.value);}}/>
+  <PageHead title="Contacts" subtitle="A clearer view of every contact, list and next opportunity."
+   actions={<div className="row"><input aria-label="Search contacts in the selected list" placeholder={searchMode==='exact'?'Exact email, first name, last name or company…':'Search selected list…'} value={search} onChange={e=>{setPage(0);setSearch(e.target.value);}}/>
     <button className="btn secondary sm" onClick={exportContacts} disabled={exporting} title="Download every field as CSV (uses the current filters)">
       <Icon name="download" size={15}/> {exporting?'Exporting…':'Export CSV'}</button>
     <button className="btn secondary sm" onClick={()=>{setCsvOpen(true);setStep('upload');}}><Icon name="download" size={15}/> Upload CSV</button>
@@ -284,37 +284,20 @@ export default function Contacts(){
 No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and add it to the selected list instead of creating another record.</p><div className="fp-side-rule"/><span>ONE CONTACT · MULTIPLE LISTS</span></aside></div>
   </FullPageDialog>}
 
-  <div className="contacts-layout">
-   <aside className="card luxe-card lists-panel" aria-label="Contact lists">
-    <div className="mini-row"><h2 style={{margin:0}}>Lists</h2><span className="badge">{lists.length}</span></div>
-    <button aria-current={!listFilter?'true':undefined} className={`list-item ${!listFilter?'active':''}`} onClick={()=>{setPage(0);setListFilter('');}}>
-     <span className="list-dot" style={{background:'#2563eb'}}/> All contacts
-    </button>
-    {lists.map(l=><div key={l._id} className={`list-item ${listFilter===l._id?'active':''}`}>
-     {renameId===l._id
-      ? <input autoFocus value={renameValue} onChange={e=>setRenameValue(e.target.value)}
-         onBlur={()=>saveRename(l._id)} onKeyDown={e=>{if(e.key==='Enter')saveRename(l._id);}}/>
-      : <button className="list-link" aria-current={listFilter===l._id?'true':undefined} onClick={()=>{setPage(0);setListFilter(l._id);}} onDoubleClick={()=>{setRenameId(l._id);setRenameValue(l.name);}}>
-        <span className="list-dot" style={{background:l.color||'#b58a3a'}}/> {l.name} <b>{l.count||0}</b></button>}
-     <span className="row" style={{gap:2}}>
-      <button className="icon-btn sm" title="Rename" onClick={()=>{setRenameId(l._id);setRenameValue(l.name);}}><Icon name="code" size={13}/></button>
-      <button className="icon-btn sm" title="Delete" onClick={()=>removeList(l)}><Icon name="close" size={13}/></button>
-     </span>
-    </div>)}
-    <div className="divider"/>
-    <label>New list / category</label>
-    <div className="row"><input style={{flex:1,minWidth:0}} placeholder="e.g. Agency leads" value={newList}
-      onChange={e=>setNewList(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')createList();}}/>
-     <button className="btn sm" onClick={createList}><Icon name="plus" size={14}/></button></div>
-   </aside>
+  {loadError&&<div className="notice danger" role="alert">{loadError} <button className="btn ghost sm" onClick={load}>Try again</button></div>}
+  <ContactListRail lists={lists} active={listFilter} loading={contactsLoading} onSelect={id=>{setPage(0);setListFilter(id);}}
+   onRename={l=>{setRenameId(l._id);setRenameValue(l.name);}} onRemove={removeList}
+   onCreate={async value=>{await post('/contacts/lists',{name:value});toast('List created');await load();}}/>
+  {renameId&&<Modal title="Rename list" onClose={()=>setRenameId('')} footer={<><button className="btn secondary" onClick={()=>setRenameId('')}>Cancel</button><button className="btn" onClick={()=>saveRename(renameId)}>Save name</button></>}><label htmlFor="rename-audience-list">List name</label><input id="rename-audience-list" autoFocus maxLength={80} value={renameValue} onChange={e=>setRenameValue(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')saveRename(renameId);}}/></Modal>}
+  <div className="contacts-layout contacts-layout-r73">
 
    <div>
     <div className="card luxe-card" style={{padding:16}}>
      <h2>Add contact {listFilter?`to ${listName(listFilter)}`:'(uncategorised)'}</h2>
      <div className="contact-add">
-      <input placeholder="Email" type="email" value={email} onChange={e=>setEmail(e.target.value)}/>
-      <input placeholder="Name" value={name} onChange={e=>setName(e.target.value)}/>
-      <input placeholder="Company" value={company} onChange={e=>setCompany(e.target.value)}/>
+      <input aria-label="New contact email" placeholder="Email address" type="email" value={email} onChange={e=>setEmail(e.target.value)}/>
+      <input aria-label="New contact first name" placeholder="First name" value={name} onChange={e=>setName(e.target.value)}/>
+      <input aria-label="New contact company" placeholder="Company" value={company} onChange={e=>setCompany(e.target.value)}/>
       <button className="btn sm" onClick={addContact}><Icon name="plus" size={14}/> Save contact</button>
      </div>
     </div>
@@ -329,7 +312,7 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
        <button className="btn ghost sm" disabled={!selected.length||actionBusy||contactsLoading} onClick={()=>doBulk('delete')}>Delete selected</button>
      </div>
      <section className="contact-filters" aria-label="Verification filters for selected list" aria-busy={contactsLoading}>
-      <div className="mini-row"><div><h2>{listFilter?listName(listFilter):'All contacts'}</h2><p className="muted">Verification results in this list{search?' · matching your search':''}. Sending suppression remains separate.</p></div>
+      <div className="mini-row"><div><h2>{listFilter?listName(listFilter):'All contacts'}</h2><p className="muted">Verification results in this list{searchMode==='exact'?' · Encrypted search: exact values only; names are case-sensitive.':''}{search?' · matching your search':''}. Sending suppression remains separate.</p></div>
        <span className="badge">{contactsLoading?'Loading…':`${total.toLocaleString()} matching contacts`}</span></div>
       <div className="contact-status-facets">
        {[['','All results'],['VALID','Valid'],['INVALID','Invalid'],['UNVERIFIED','Not checked']].map(([status,label])=><button key={status} type="button" aria-pressed={verifFilter===status} className={`chip ${verifFilter===status?'chip-active':''}`} onClick={()=>{setPage(0);setVerifFilter(status);}}>{label} <b>{vStats?(status?vStats.counts?.[status]??0:vStats.total??0):'…'}</b></button>)}
@@ -338,12 +321,13 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
         {['VALID','INVALID','UNVERIFIED','PENDING','DISPOSABLE','ROLE_ACCOUNT','FULL_INBOX','CATCH_ALL','RISKY','UNKNOWN','ERROR'].map(status=><option key={status} value={status}>{status.replaceAll('_',' ')}{vStats?` (${vStats.counts?.[status]??0})`:''}</option>)}
        </select></label>
       </div>
+      {statsError&&<div className="notice" role="alert">{statsError} <button className="btn ghost sm" onClick={loadStats}>Retry counts</button></div>}
       <div className="mini-row"><span className="muted">{verifFilter?`Showing: ${verifFilter.replaceAll('_',' ')}`:'All verification results'}{search?` · Search: “${search}”`:''}</span>
        {(verifFilter||search)&&<button className="btn ghost sm" onClick={()=>{setPage(0);setVerifFilter('');setSearch('');}}>Clear filters</button>}
        {vStats?.credits&&<span className="muted">Verification credits: {vStats.credits.remaining<0?'unlimited':vStats.credits.remaining}</span>}</div>
      </section>
-     <table aria-busy={contactsLoading} aria-label="Contacts in selected list"><thead><tr><th><input type="checkbox" disabled={contactsLoading} aria-label="Select all contacts on this page" checked={visible.length>0 && visible.every(c=>selected.includes(c._id))} onChange={e=>setSelected(e.target.checked?visible.map(c=>c._id):[])} /></th><th>Contact</th><th>Company</th><th>Categories</th><th>Status</th><th>Verified</th><th></th></tr></thead><tbody>
-      {visible.map(c=><tr key={c._id}>
+     <table aria-busy={contactsLoading} aria-label="Contacts in selected list"><thead><tr><th><input type="checkbox" disabled={contactsLoading} aria-label="Select all contacts on this page" checked={visible.length>0 && visible.every(c=>selected.includes(c._id))} onChange={e=>setSelected(e.target.checked?visible.map(c=>c._id):[])} /></th><th>Contact</th><th>Company</th><th>Categories</th><th>Status</th><th>Verified</th><th><span className="sr-only">Contact actions</span></th></tr></thead><tbody>
+      {visible.map(c=><tr key={c._id} className={selected.includes(c._id)?'audience-row-selected':undefined}>
        <td><input type="checkbox" aria-label={`Select ${c.email}`} checked={selected.includes(c._id)} onChange={()=>toggleSelected(c._id)} /></td>
        <td><div className="row contact-open" onClick={()=>openDetail(c)} title="Open full detail" role="button" tabIndex={0}
          onKeyDown={e=>{if(e.key==='Enter')openDetail(c);}}>

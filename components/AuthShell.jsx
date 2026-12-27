@@ -9,9 +9,10 @@ import Link from 'next/link';
  */
 export default function AuthShell({ eyebrow, title, highlight, lead, bullets = [], children, footer = null }) {
   return <div className="au-page">
+    <a className="skip-link" href="#auth-content">Skip to form</a>
     <section className="au-left">
       <Link className="au-brand" href="/">
-        <img src="/emavanta-logo.webp" alt="Emavanta" />
+        <img src="/brand/r76/emavanta-lockup-dark.svg" alt="Emavanta" />
       </Link>
       <div className="au-copy">
         <span className="au-eyebrow">{eyebrow}</span>
@@ -28,7 +29,7 @@ export default function AuthShell({ eyebrow, title, highlight, lead, bullets = [
         <Link href="/status">Status</Link>
       </div>
     </section>
-    <section className="au-right">
+    <section className="au-right" id="auth-content" tabIndex={-1}>
       <div className="au-card">
         {children}
       </div>
@@ -42,6 +43,6 @@ export function AuthField({ label, error, hint, children }) {
   return <label className={`au-field ${error ? 'has-error' : ''}`}>
     <span className="au-label">{label}</span>
     {children}
-    {error ? <span className="au-error">{error}</span> : hint ? <span className="au-hint">{hint}</span> : null}
+    {error ? <span className="au-error" role="alert">{error}</span> : hint ? <span className="au-hint">{hint}</span> : null}
   </label>;
 }

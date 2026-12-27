@@ -65,8 +65,8 @@ export default function Signup() {
     : '';
   const signInHref = selectedPlan ? signInHrefFor(selectedPlanSearch) : '/signin';
 
-  return <AuthShell eyebrow="Get started" title="Your engine." highlight="Your accounts."
-    lead="Create a workspace in about a minute. Nothing to install, no card, and you can explore before connecting a mailbox."
+  return <AuthShell eyebrow="Get started" title="Your message." highlight="Your rhythm."
+    lead="Create your workspace, verify your email and explore. Connect your own sending account when you are ready to prepare your first campaign."
     bullets={['Free plan starts after email verification', 'Connect your own sending account', 'Manage your workspace and contacts']}
     footer={<p className="au-note" style={{ textAlign: 'center' }}>
       Already have a workspace? <Link href={signInHref}>Sign in</Link>

@@ -1,111 +1,25 @@
 'use client';
-import { useState } from 'react';
-
-/**
- * The hosted form itself. Everything the visitor sees is driven by the form document, and
- * every failure is shown inline in the visitor's language — a public form must never dump
- * "Internal error" on a stranger.
- */
-export default function HostedForm({ form }) {
-  const [values, setValues] = useState({});
-  const [errors, setErrors] = useState({});
-  const [state, setState] = useState('idle'); // idle | sending | done
-  const [notice, setNotice] = useState('');
-  const accent = form.appearance?.accent || '#2563eb';
-  const fields = form.fields || [];
-
-  const set = (key, value) => {
-    setValues(v => ({ ...v, [key]: value }));
-    setErrors(e => ({ ...e, [key]: null }));
-  };
-
-  const submit = async event => {
-    event.preventDefault();
-    if (state === 'sending') return;
-    // Cheap client-side pass first, so the visitor gets instant feedback; the server still
-    // validates everything because a form URL can be posted to directly.
-    const local = {};
-    for (const field of fields) {
-      const value = field.type === 'checkbox' ? (values[field.key] ? 'on' : '') : String(values[field.key] || '').trim();
-      if (field.required && !value) local[field.key] = `${field.label} is required`;
-      if (field.type === 'email' && value && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(value)) {
-        local[field.key] = 'That email address looks incomplete';
-      }
-    }
-    if (Object.keys(local).length) { setErrors(local); setNotice('Please fix the highlighted fields.'); return; }
-
-    setState('sending'); setNotice('');
-    try {
-      const res = await fetch(`/api/v1/public/forms/${encodeURIComponent(form.slug)}/submit`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store',
-        body: JSON.stringify({ fields: values, _hp: values._hp || '' })
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const fieldErrors = body?.error?.details?.fields;
-        if (Array.isArray(fieldErrors)) setErrors(Object.fromEntries(fieldErrors.map(f => [f.field, f.message])));
-        setNotice(body?.error?.message || 'We could not save that just now. Please try again.');
-        setState('idle');
-        return;
-      }
-      if (body.redirectUrl) { window.location.href = body.redirectUrl; return; }
-      setState('done'); setNotice(body.message || 'Thanks — you are on the list.');
-    } catch {
-      setState('idle');
-      setNotice('We could not reach the server. Check your connection and try again.');
-    }
-  };
-
-  if (state === 'done') {
-    return <div className="hf-card hf-done" style={{ '--hf-accent': accent }}>
-      <div className="hf-tick" aria-hidden="true">✓</div>
-      <h1>{form.headline || form.name}</h1>
-      <p className="hf-sub">{notice}</p>
-    </div>;
-  }
-
-  if (form.status === 'paused') {
-    return <section className="hf-card hf-paused" style={{ '--hf-accent': accent }} aria-labelledby="hf-paused-title">
-      <span className="fm-eyebrow">FORM TEMPORARILY PAUSED</span>
-      <h1 id="hf-paused-title">{form.headline || form.name}</h1>
-      {form.description ? <p className="hf-sub">{form.description}</p> : null}
-      <div className="hf-paused-message"><b aria-hidden="true">i</b><span>This form is not accepting responses right now. Please check back later.</span></div>
-      <p className="hf-fine">{form.organizationName ? `${form.organizationName} · ` : ''}Thank you for your interest.</p>
-    </section>;
-  }
-
-  return <form className={`hf-card hf-${form.appearance?.layout === 'inline' ? 'inline' : 'card'}`}
-    style={{ '--hf-accent': accent }} onSubmit={submit} noValidate>
-    <h1>{form.headline || form.name}</h1>
-    {form.description ? <p className="hf-sub">{form.description}</p> : null}
-
-    {fields.map(field => <label className="hf-field" key={field.key}>
-      <span>{field.label}{field.required ? <em>*</em> : null}</span>
-      {field.type === 'checkbox' ? <input type="checkbox" checked={!!values[field.key]} onChange={e => set(field.key, e.target.checked)} aria-invalid={!!errors[field.key]} />
-      : field.type === 'textarea'
-        ? <textarea rows={4} value={values[field.key] || ''} placeholder={field.placeholder || ''}
-            onChange={e => set(field.key, e.target.value)} aria-invalid={!!errors[field.key]} />
-        : field.type === 'select'
-          ? <select value={values[field.key] || ''} onChange={e => set(field.key, e.target.value)}
-              aria-invalid={!!errors[field.key]}>
-              <option value="">{field.placeholder || 'Choose…'}</option>
-              {(field.options || []).map(o => <option key={o} value={o}>{o}</option>)}
-            </select>
-          : <input type={field.type === 'tel' ? 'tel' : field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : field.type === 'email' ? 'email' : 'text'}
-              value={values[field.key] || ''} placeholder={field.placeholder || ''}
-              onChange={e => set(field.key, e.target.value)} aria-invalid={!!errors[field.key]} />}
-      {errors[field.key] ? <small className="hf-err">{errors[field.key]}</small> : null}
-    </label>)}
-
-    {/* Honeypot: humans never see or fill this. */}
-    <input className="hf-hp" tabIndex={-1} autoComplete="off" aria-hidden="true"
-      value={values._hp || ''} onChange={e => set('_hp', e.target.value)} name="_hp" />
-
-    {notice && !Object.keys(errors).length ? <p className="hf-err" style={{ marginTop:4 }}>{notice}</p> : null}
-
-    <button className="hf-submit" type="submit" disabled={state === 'sending'}>
-      {state === 'sending' ? 'Sending…' : (form.submitLabel || 'Subscribe')}
-    </button>
-    <p className="hf-fine">{form.organizationName ? `${form.organizationName} · ` : ''}No spam. Unsubscribe any time.</p>
-  </form>;
+import {payloadFetch} from '../../../lib/payload-transport.mjs';
+import {useEffect,useRef,useState} from 'react';
+import FormSurface from '../../../components/FormSurface';
+import {formStyle,safeFormUrl} from '../../../lib/form-design.mjs';
+export default function HostedForm({form}){
+ const [values,setValues]=useState({}),[errors,setErrors]=useState({}),[state,setState]=useState('idle'),[notice,setNotice]=useState(''),[embedded,setEmbedded]=useState(false);const wrap=useRef(null),sending=useRef(false);
+ useEffect(()=>{
+  const active=new URLSearchParams(window.location.search).get('embed')==='1';setEmbedded(active);if(!active)return;
+  let frame=0,lastHeight=0;const report=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{const height=Math.ceil(wrap.current?.getBoundingClientRect().height||0);if(height&&height!==lastHeight){lastHeight=height;window.parent.postMessage({type:'form:resize',slug:form.slug,height},'*');}});};
+  const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(report):null;if(wrap.current)observer?.observe(wrap.current);window.addEventListener('resize',report);report();return()=>{observer?.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',report);};
+ },[form.slug]);
+ const change=(key,value)=>{setValues(v=>({...v,[key]:value}));setErrors(e=>({...e,[key]:null}));};
+ const submit=async event=>{
+  event.preventDefault();if(sending.current||form.status==='paused')return;const local={};
+  for(const f of form.fields||[]){const v=f.type==='checkbox'?(values[f.key]?'on':''):String(values[f.key]??'').trim();if(f.required&&!v)local[f.key]=`${f.label} is required`;if(f.type==='email'&&v&&!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v))local[f.key]='That email address looks incomplete';if(f.type==='url'&&v&&!safeFormUrl(v))local[f.key]='Enter a full http or https URL';}
+  if(Object.keys(local).length){setErrors(local);setNotice('Please fix the highlighted fields.');return;}
+  sending.current=true;setState('sending');setNotice('');
+  try{const res=await payloadFetch(`/api/v1/public/forms/${encodeURIComponent(form.slug)}/submit`,{method:'POST',headers:{'content-type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000),body:JSON.stringify({fields:values,_hp:values._hp||''})});const body=await res.json().catch(()=>({}));
+   if(!res.ok){const fields=body?.error?.details?.fields;if(Array.isArray(fields))setErrors(Object.fromEntries(fields.map(f=>[f.field,f.message])));throw Error(body?.error?.message||'We could not save that just now. Please try again.');}
+   const redirect=safeFormUrl(body.redirectUrl);if(redirect){window.location.assign(redirect);return;}setState('done');setNotice(body.message||form.successMessage||'Thank you for your response.');
+  }catch(e){setState('idle');setNotice(e.name==='TimeoutError'?'The request timed out. It may have been saved; check before submitting again.':e.message||'We could not reach the service. Please try again.');}finally{sending.current=false;}
+ };
+ return <main ref={wrap} className={`ef-host ${embedded?'ef-embedded':''}`} style={formStyle(form.appearance)}><FormSurface form={form} values={values} errors={errors} onChange={change} onSubmit={submit} state={state} notice={notice}/></main>;
 }

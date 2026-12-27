@@ -1,0 +1,19 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import Icon from './Icon';
+export default function ContactListRail({lists,active,onSelect,onRename,onRemove,onCreate,loading=false}){
+ const rail=useRef(null),[query,setQuery]=useState(''),[creating,setCreating]=useState(false),[name,setName]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const filtered=lists.filter(l=>l.name.toLowerCase().includes(query.toLowerCase()));
+ useEffect(()=>{rail.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});},[active]);
+ async function create(e){e.preventDefault();if(busy)return;setError('');if(name.trim().length<2){setError('Use at least two characters.');return;}setBusy(true);try{await onCreate(name.trim());setName('');setCreating(false);}catch(e){setError(e.message);}finally{setBusy(false);}}
+ return <section className="audience-lists" aria-labelledby="audience-lists-title">
+  <div className="audience-lists-head"><div><span className="audience-eyebrow">YOUR AUDIENCE, ORGANIZED</span><h2 id="audience-lists-title">One audience. Endless possibilities.</h2><p>Keep contacts in useful lists. One contact can belong to more than one.</p></div><button className="btn sm" onClick={()=>setCreating(v=>!v)} aria-expanded={creating}><Icon name="plus" size={16}/>New list</button></div>
+  <div className="audience-list-tools"><label className="audience-list-search"><Icon name="search" size={16}/><input aria-label="Find a contact list" placeholder="Find a list…" value={query} onChange={e=>setQuery(e.target.value)}/></label><span>{lists.length} {lists.length===1?'list':'lists'}</span><div className="audience-rail-arrows"><button className="icon-btn" aria-label="Scroll lists left" onClick={()=>rail.current?.scrollBy({left:-320,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}>←</button><button className="icon-btn" aria-label="Scroll lists right" onClick={()=>rail.current?.scrollBy({left:320,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}>→</button></div></div>
+  <div ref={rail} className="audience-list-rail" aria-label="Contact list filters" tabIndex={0}>
+   <div className={'audience-list-card audience-all '+(!active?'is-active':'')}><button aria-pressed={!active} onClick={()=>onSelect('')}><span className="audience-list-icon"><Icon name="contacts" size={22}/></span><strong>All contacts</strong><span>Your complete workspace audience</span></button><small>All lists, one clear view</small></div>
+   {filtered.map((list,i)=><div key={list._id} className={'audience-list-card '+(active===list._id?'is-active':'')}><button aria-pressed={active===list._id} onClick={()=>onSelect(list._id)}><span className={'audience-list-icon tone-'+i%4}><Icon name="folder" size={21}/></span><strong>{list.name}</strong><span>{Number(list.count||0).toLocaleString()} contacts</span></button><div className="audience-list-card-actions"><button aria-label={'Rename '+list.name} onClick={()=>onRename(list)}>Rename</button><button aria-label={'Delete list '+list.name} onClick={()=>onRemove(list)}>Remove</button></div></div>)}
+   {!filtered.length&&<div className="audience-rail-empty">{loading?'Loading your lists…':query?'No matching lists. Try a different name.':'Your next great audience starts here. Create your first list.'}</div>}
+  </div>
+  {creating&&<form className="audience-create-list" onSubmit={create}><label htmlFor="audience-new-list">List name<input id="audience-new-list" autoFocus maxLength={80} placeholder="e.g. Product updates" value={name} onChange={e=>setName(e.target.value)} disabled={busy}/></label><button className="btn sm" disabled={busy}>{busy?'Creating…':'Create list'}</button><button type="button" className="btn ghost sm" onClick={()=>setCreating(false)} disabled={busy}>Cancel</button>{error&&<p role="alert">{error}</p>}</form>}
+ </section>;
+}

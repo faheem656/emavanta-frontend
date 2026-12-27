@@ -1,0 +1,49 @@
+/* Unified loading surfaces. CSS-only motion starts before hydration. */
+.session-screen{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;display:grid;place-items:center;overflow:hidden;padding:28px;background:radial-gradient(ellipse at 50% 0,#e4edff,transparent 62%),#f5f7fc;color:#172a48}
+.session-screen .session-orb{position:absolute;z-index:-1;pointer-events:none;border-radius:50%}
+.session-orb-one{width:420px;height:420px;right:-220px;top:-210px;border:1px solid #c8daf9;box-shadow:0 0 0 66px #eaf1fd,0 0 0 130px #eff4fc}
+.session-orb-two{width:280px;height:280px;bottom:-170px;left:-100px;background:#e6eefd}
+.session-screen .session-card{position:relative;text-align:center;width:min(100%,460px);min-width:0;padding:34px 38px 27px;border:1px solid #dce6f5;border-radius:26px;background:#fff;box-shadow:0 22px 70px #28467414,0 2px 6px #28467408}
+.session-logo{display:flex;align-items:center;justify-content:center;gap:9px;color:#18365f;font-weight:800;font-size:23px;letter-spacing:-.8px}.session-logo img{display:block;width:32px;height:32px;object-fit:contain}
+.session-screen .session-illustration{position:relative;display:grid;place-items:center;height:154px;margin:18px auto 12px}
+.session-screen .session-ring{position:absolute;width:134px;height:134px;border:4px solid #e7eefb;border-top-color:#326fea;border-right-color:#87b0ff;border-radius:50%;animation:emavanta-session-rotate 1.15s linear infinite;will-change:transform}
+.session-screen .session-ring-alt{width:108px;height:108px;border:2px dashed #d9e6fa;border-bottom-color:#6398f3;animation-direction:reverse;animation-duration:8s}
+.session-center{display:grid;place-items:center;width:72px;height:72px;border-radius:24px;color:#326fea;background:linear-gradient(145deg,#f1f6ff,#e9f1ff);box-shadow:inset 0 1px #fff,0 8px 20px #326fea14}
+.session-screen .session-eyebrow{display:block;color:#5b7397;font-size:10px;font-weight:800;letter-spacing:.16em}
+.session-screen .session-card h1{font-size:25px;line-height:1.25;letter-spacing:-.9px;margin:12px 0}.session-dot{color:#326fea}
+.session-screen .session-card p{font-size:14px;line-height:1.75;color:#5f7390;max-width:320px;margin:0 auto;overflow-wrap:break-word}
+.session-progress{height:5px;overflow:hidden;border-radius:10px;background:#edf2fc;margin:26px 0 17px}.session-progress i{display:block;width:42%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#89b7ff,#326fea);animation:emavanta-session-travel 1.6s ease-in-out infinite;will-change:transform}
+.session-screen .session-bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:11px;color:#667b99;font-weight:500}
+.session-working{display:inline-flex;gap:4px;align-items:center}.session-working i{width:4px;height:4px;border-radius:50%;background:#326fea;animation:emavanta-loading-dot 1.2s ease-in-out infinite}.session-working i:nth-child(2){animation-delay:.15s}.session-working i:nth-child(3){animation-delay:.3s;margin-right:4px}
+.session-screen .session-card .session-slow{margin-top:19px;padding-top:15px;border-top:1px solid #edf1f8;font-size:12px;line-height:1.6;color:#667b99}
+.session-screen-error .session-illustration{height:100px;margin-top:24px}.session-screen-error .session-center{color:#a46a12;background:#fff5e4;box-shadow:none}
+.session-screen .session-card .session-retained{margin-top:16px;font-size:12px;color:#6a7b94}.session-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:24px}.session-actions .btn{min-height:43px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+@keyframes emavanta-session-rotate{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes emavanta-session-travel{0%{transform:translateX(-110%)}100%{transform:translateX(345%)}}
+@keyframes emavanta-loading-dot{0%,70%,100%{opacity:.35}35%{opacity:1}}
+/* Higher-contrast neutral placeholders: subtle, visible, not fake content. */
+.skeleton-block{background:#e8edf5;border-color:#e2e9f4;background-image:none;animation:none;isolation:isolate}
+.skeleton-block::after{content:"";position:absolute;inset:0;transform:translateX(-110%);background:linear-gradient(100deg,transparent 10%,#ffffffb8 48%,transparent 90%);animation:emavanta-skeleton-shimmer 1.7s ease-in-out infinite;pointer-events:none;will-change:transform}
+@keyframes emavanta-skeleton-shimmer{to{transform:translateX(110%)}}
+.ps-root{min-height:180px}.ps-root .ps-bone{min-height:6px}.ps-loading-caption{display:flex;align-items:center;gap:8px;color:#6b7c95;font-size:11px;margin:0 0 16px;line-height:1.4}.ps-loading-caption i{width:7px;height:7px;flex:none;border-radius:50%;background:#6792de;box-shadow:0 0 0 4px #edf3fc}
+.ps-root .ps-panel{box-shadow:none;border-color:#e4eaf3;background:#fff}.ps-root .ps-head{padding-bottom:16px}.ps-root .ps-head>.ps-stack{gap:12px}.ps-root .ps-lines{gap:11px}.ps-root.ps-embedded{min-height:0}
+.ps-smart-connect{display:grid;gap:19px}.ps-smart-connect .ps-smart-steps{display:flex;flex-wrap:wrap;gap:12px;padding:12px 0;border-top:1px solid #edf1f8;border-bottom:1px solid #edf1f8}.ps-smart-steps .ps-bone{flex:1 1 90px}
+/* A navigation progress bar never masks existing content or steals focus. */
+.workspace-nav-progress{position:fixed;inset:0 0 auto;height:3px;z-index:2000;pointer-events:none;background:#dce8ff;overflow:hidden}.workspace-nav-progress::after{content:"";display:block;height:100%;width:35%;background:#326fea;animation:emavanta-session-travel 1.3s ease-in-out infinite}
+.workspace-nav-label{position:fixed;right:22px;top:12px;z-index:2000;pointer-events:none;font-size:12px;font-weight:600;color:#345b98;padding:8px 12px;background:#fffffff2;border:1px solid #dfe7f6;border-radius:9px;box-shadow:0 5px 15px #233e6710;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* UI-wide keyboard polish; no changes to network/security/send behavior. */
+.shell :is(a,button,[tabindex="0"]):focus-visible{outline:3px solid #90b5ff;outline-offset:3px}.shell .btn:disabled{cursor:not-allowed}.connected-accounts-feedback{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:15px 0;padding:13px 15px;border:1px solid #ecdcbf;background:#fffaf0;border-radius:10px;color:#855f24;font-size:13px;flex-wrap:wrap}
+@media(max-width:760px){.ps-root .ps-table-row{grid-template-columns:repeat(var(--ps-mobile-cols,3),minmax(0,1fr));gap:14px;padding:13px 8px}.ps-root .ps-table-row>.ps-bone:nth-child(n+4){display:none}.ps-root .ps-head{align-items:flex-start}.ps-root .ps-head>.ps-stack{width:100%}.ps-root .ps-kpis .ps-panel{padding:15px}.workspace-nav-label{right:12px;top:10px;font-size:11px}}
+@media(max-width:480px){.session-screen{padding:18px}.session-screen .session-card{padding:27px 23px 24px;border-radius:22px}.session-screen .session-card h1{font-size:22px}.session-screen .session-card p{font-size:13px}.session-screen .session-eyebrow{font-size:9px;letter-spacing:.13em}.session-screen .session-illustration{height:144px;margin:15px auto 12px}.session-screen .session-bottom{font-size:10px;gap:10px}.session-actions{display:grid;grid-template-columns:1fr}.session-actions .btn{width:100%}.ps-root .ps-panel{padding:15px}.ps-root .ps-row{gap:9px}.ps-root .ps-head>.ps-row{width:100%;justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){.session-screen .session-ring,.session-screen .session-progress i,.session-working i,.skeleton-block::after,.workspace-nav-progress::after{animation:none;will-change:auto}.session-screen .session-progress i{width:100%;opacity:.55}.session-working i{opacity:1}.skeleton-block::after{display:none}.workspace-nav-progress::after{width:100%;opacity:.55}}
+@media(forced-colors:active){.session-ring{border-color:CanvasText;border-top-color:Highlight}.session-center,.session-card,.ps-root .ps-panel{border:1px solid CanvasText}.skeleton-block{background:GrayText;border-color:GrayText}.skeleton-block::after{display:none}.session-progress i{background:Highlight}}
+
+@media(max-width:900px){.shell .sidebar:not(.mobile-open){visibility:hidden;pointer-events:none}.shell .sidebar.mobile-open{visibility:visible;pointer-events:auto}}
+
+/* R64: clearly directional spinner, not a near-uniform rotating outline. */
+.session-screen svg.session-ring{width:146px;height:146px;border:0;overflow:visible;animation:emavanta-session-rotate .95s linear infinite;transform-origin:center;filter:drop-shadow(0 4px 5px #4263eb12)}
+.session-screen .session-ring-alt{width:112px;height:112px;border:2px dashed #b9cdf4;border-right-color:#7497ec;animation-duration:12s}
+.session-screen .session-center{width:76px;height:76px;border-radius:26px;background:linear-gradient(145deg,#f3f5ff,#eaf0ff);color:#4e60d7}
+.session-screen .session-illustration{height:166px;margin-top:20px;margin-bottom:14px}.session-screen-error .session-illustration{height:100px}
+@media(prefers-reduced-motion:reduce){.session-screen svg.session-ring{animation:none;will-change:auto}}
+@media(max-width:420px){.session-screen .session-illustration{height:154px}.session-screen svg.session-ring{width:136px;height:136px}}

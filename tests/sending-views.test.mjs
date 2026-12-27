@@ -13,8 +13,9 @@ test('R58 new live payload replaces Activity and Account performance together',(
  const next=mergeLiveCampaign(previous,{campaign:{_id:'a',status:'queued'},timeline:{day:{sent:3}},byAccount:{mailbox:{sent:3}},summary:{sent:3}});
  assert.equal(next.timeline.day.sent,3);assert.equal(next.byAccount.mailbox.sent,3);assert.equal(next.campaign.name,'Name');assert.deepEqual(next.problems,previous.problems);
 });
-test('R58 campaigns, billing and subscriptions use one lightweight cycle-usage hook',()=>{
- for(const route of ['campaigns','billing','subscriptions']){const text=read(`app/dashboard/${route}/page.jsx`);assert.match(text,/useSendUsage/);assert.match(text,/SendUsageNote/);assert.match(text,/Sends this cycle/);}
+test('R65 campaigns and the consolidated subscriptions page use one lightweight cycle-usage hook',()=>{
+ for(const route of ['campaigns','subscriptions']){const text=read(`app/dashboard/${route}/page.jsx`);assert.match(text,/useSendUsage/);assert.match(text,/SendUsageNote/);assert.match(text,/Sends this cycle/);}
+ assert.match(read('app/dashboard/billing/page.jsx'),/redirect\('\/dashboard\/subscriptions'/);
  const source=read('lib/use-send-usage.js');assert.match(source,/\/billing\/send-usage/);assert.match(source,/startLivePolling/);assert.match(source,/visibilityState/);assert.match(source,/navigator.onLine/);assert.match(source,/controller.stop/);assert.doesNotMatch(source,/billing\/invoices|billing\/subscription|\/contacts/);
  assert.match(read('app/dashboard/campaigns/page.jsx'),/Campaign sends · all time/);
 });

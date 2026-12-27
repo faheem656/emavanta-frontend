@@ -24,5 +24,5 @@ test('R53 guides are in sitemap and llms summary; private data is excluded',asyn
  for(const g of guides)assert.ok(text.includes('/guides/'+g.slug));assert.match(text,/not a crawler permission file or a search-ranking guarantee/);assert.doesNotMatch(text,/localhost|YOUR_API_KEY|Bearer /);
 });
 test('R53 wildcard crawl policy covers search and AI crawlers without relaxing private path restrictions',()=>{
- const config=robots();assert.equal(config.rules.userAgent,'*');assert.equal(config.rules.allow,'/');assert.ok(config.rules.disallow.includes('/dashboard'));assert.ok(config.rules.disallow.includes('/api'));assert.equal(config.sitemap,'https://app.emavanta.test/sitemap.xml');
+ const config=robots();assert.equal(config.rules.userAgent,'*');assert.equal(config.rules.allow,'/');assert.ok(config.rules.disallow.includes('/dashboard'));assert.ok(config.rules.disallow.includes('/api'));assert.deepEqual(config.sitemap,['https://app.emavanta.test/sitemap.xml','https://app.emavanta.test/blog-sitemap.xml']);
 });

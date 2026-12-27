@@ -1,5 +1,6 @@
 'use client';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import MailboxDailyLimit from './MailboxDailyLimit';
 import SmartMailboxConnect from './SmartMailboxConnect';
 import MicrosoftConnectCard from './MicrosoftConnectCard';
 import {microsoftResult,googleResult,validGoogleLaunch,validMicrosoftLaunch} from '../lib/microsoft-connection.mjs';
@@ -8,6 +9,7 @@ import { useToast } from './ToastProvider';
 import { notify } from '../lib/notify';
 import Icon from './Icon';
 import Modal from './Modal';
+import {SkeletonTable} from './PageSkeleton';
 
 const METHOD_LABEL = { smtp:'SMTP', esp_api:'ESP API key', google:'Google OAuth', microsoft:'Microsoft connection' };
 const TRACK_LABEL = { google:'Gmail delivery reports', microsoft:'Microsoft delivery reports', hostinger:'Hostinger', webhook:'Custom webhook', imap:'IMAP', pop3:'POP3', mailapi:'Mail API' };
@@ -125,7 +127,9 @@ export default function AccountConnector() {
   const [confirmDel, setConfirmDel] = useState(null);       // account pending disconnect
   const [showWebhook, setShowWebhook] = useState('');       // account id with webhook details open
 
-  const load = () => get('/accounts').then(r => setAccounts(Array.isArray(r) ? r : []));
+  const [accountsLoaded,setAccountsLoaded]=useState(false),[accountsError,setAccountsError]=useState('');
+  const loadVersion=useRef(0),mounted=useRef(true);
+  const load=async()=>{const version=++loadVersion.current;setAccountsError('');try{const rows=await getStrict('/accounts',{retry:false,probe:false,timeoutMs:10000});if(!Array.isArray(rows))throw new Error('Invalid account list');if(mounted.current&&version===loadVersion.current)setAccounts(rows);}catch{if(mounted.current&&version===loadVersion.current)setAccountsError('We could not refresh your mailbox list. Any previously loaded accounts are kept.');}finally{if(mounted.current&&version===loadVersion.current)setAccountsLoaded(true);}};
   const checkMicrosoftConfig = async () => {
     setMicrosoftConfig(null);
     try{const config=await getStrict('/accounts/microsoft/config',{retry:false,probe:false,cache:'no-store'});
@@ -133,11 +137,12 @@ export default function AccountConnector() {
       setMicrosoftConfig(config);return config;
     }catch{const config={available:false,code:'MICROSOFT_CHECK_FAILED',reason:'Could not reach the Microsoft setup check. Confirm the backend is running and the frontend API proxy points to the updated backend, then try again.'};setMicrosoftConfig(config);return config;}
   };
-  useEffect(() => { load();
+  useEffect(() => { mounted.current=true;load();
     checkMicrosoftConfig();
     const url=new URL(window.location.href),result=url.searchParams.get('microsoft');
     const google=url.searchParams.get('google');if(google){setMethod('smart');setMicrosoftNotice(googleResult(google));url.searchParams.delete('google');window.history.replaceState({},'',url.pathname+url.search+url.hash);}
     if(result){setMethod('microsoft');setMicrosoftNotice(microsoftResult(result));url.searchParams.delete('microsoft');window.history.replaceState({},'',url.pathname+url.search+url.hash);}
+    return()=>{mounted.current=false;loadVersion.current++;};
   }, []);
 
   const applyPreset = key => {
@@ -282,7 +287,7 @@ export default function AccountConnector() {
     <div className="card luxe-card">
       <div className="mini-row">
         <div><h2 style={{ margin:0 }}>Connect a sending account</h2>
-          <p className="muted" style={{ margin:'4px 0 0' }}>You send from your own mailbox. Credentials are encrypted at rest. Every mailbox must also report bounces through one tested tracking channel.</p></div>
+          <p className="muted" style={{ margin:'4px 0 0' }}>You send from your own mailbox. Saved credentials use application encryption; the server decrypts them to connect. Every mailbox must also report bounces through one tested tracking channel.</p></div>
         <span className="badge ok">{active} active</span>
       </div>
 
@@ -359,15 +364,18 @@ export default function AccountConnector() {
     </div>
 
     <div className="card table-card" style={{ marginTop:16, padding:18 }}>
-      <div className="mini-row"><h2 style={{ margin:0 }}>Connected accounts</h2><span className="badge">{accounts.length}</span></div>
-      <div className="connected-accounts-scroll" role="region" aria-label="Connected mailboxes — scroll horizontally for actions" tabIndex={0}><table><thead><tr><th>From</th><th>Method</th><th>Tracking</th><th>Status</th><th></th></tr></thead><tbody>
+      <div className="mailbox-limit-intro"><span className="badge">SENDING CONTROLS</span><p>Set a separate allowance for every mailbox. Both the mailbox limit and the campaign-wide limit apply; provider safeguards may stop sending earlier. Lowering a limit does not cancel messages already in flight.</p></div>
+      <div className="mini-row"><h2 style={{ margin:0 }}>Connected accounts</h2><span className="badge">{accountsLoaded?accounts.length:'Loading…'}</span></div>
+      {accountsError&&<div className="connected-accounts-feedback" role="alert"><span>{accountsError}</span><button className="btn secondary sm" type="button" onClick={load}>Try again</button></div>}
+      {!accountsLoaded&&<div role="status" aria-label="Loading connected mailboxes" aria-busy="true"><SkeletonTable rows={4} columns={6}/></div>}
+      {accountsLoaded&&<div className="connected-accounts-scroll" role="region" aria-label="Connected mailboxes and daily limits" tabIndex={0}><table className="mailbox-accounts-table"><thead><tr><th>From</th><th>Method</th><th>Tracking</th><th>Daily allowance</th><th>Status</th><th></th></tr></thead><tbody>
         {accounts.map(a => <Fragment key={a._id}>
           <tr>
-          <td><div><b style={{ fontSize:13 }}>{a.fromEmail}</b><div className="muted" style={{ fontSize:11 }}>{a.fromName || a.smtpHost || '—'}</div></div></td>
-          <td>{METHOD_LABEL[a.authMethod] || a.authMethod}</td>
-          <td>{a.tracking
+          <td data-label="Mailbox"><div><b style={{ fontSize:13 }}>{a.fromEmail}</b><div className="muted" style={{ fontSize:11 }}>{a.fromName || a.smtpHost || '—'}</div></div></td>
+          <td data-label="Method">{METHOD_LABEL[a.authMethod] || 'Reconnect required'}</td>
+          <td data-label="Tracking">{a.tracking
             ? <div className="row" style={{gap:6,alignItems:'center'}}>
-               <span className={`badge ${a.tracking.status==='verified'?'ok':'warn'}`}>{TRACK_LABEL[a.tracking.method]||a.tracking.method}</span>
+               <span className={`badge ${a.tracking.status==='verified'?'ok':'warn'}`}>{TRACK_LABEL[a.tracking.method]||'Reconnect required'}</span>
                <span className="muted" style={{fontSize:11}}>
                  {a.tracking.lastPolledAt ? `polled ${new Date(a.tracking.lastPolledAt).toLocaleTimeString()}`
                    : a.tracking.lastTestAt ? `tested ${new Date(a.tracking.lastTestAt).toLocaleTimeString()}` : ''}
@@ -376,24 +384,26 @@ export default function AccountConnector() {
               </div>
             : <span className="badge danger">not set</span>}
           </td>
-          <td><span className={`badge ${a.status === 'active' ? 'ok' : ['error','reauth_required','revoked'].includes(a.status) ? 'danger' : 'warn'}`}>{a.status.replace(/_/g, ' ')}</span>
+          <td data-label="Daily allowance"><MailboxDailyLimit account={a} onSaved={result=>setAccounts(rows=>rows.map(row=>row._id===a._id?{...row,...result}:row))}/></td>
+          <td data-label="Status"><span className={`badge ${a.status === 'active' ? 'ok' : ['error','reauth_required','revoked'].includes(a.status) ? 'danger' : 'warn'}`}>{a.status.replace(/_/g, ' ')}</span>
             {a.lastError && <div className="muted" style={{ fontSize: 11, maxWidth:260 }}>{a.lastError}</div>}
             {a.status === 'limited' && a.limitedUntil && Date.parse(a.limitedUntil) > Date.now() &&
               <div className="muted" style={{ fontSize: 11 }}>resumes automatically at {new Date(a.limitedUntil).toLocaleTimeString()}</div>}</td>
-          <td className="row" style={{ gap:6, flexWrap:'wrap' }}>
+          <td data-label="Actions" className="row" style={{ gap:6, flexWrap:'wrap' }}>
             {a.status === 'reauth_required' && a.authMethod === 'smtp' && reconId === a._id ? <>
               <input type="password" autoComplete="new-password" placeholder="New password / app password"
                 value={reconPass} onChange={e => setReconPass(e.target.value)} style={{ width:170, fontSize:12 }} />
               <button className="btn sm" disabled={!reconPass || reconBusy} onClick={reconnect}>
                 {reconBusy ? 'Verifying…' : 'Save & verify'}</button>
             </> : <>
-              <button className="btn secondary sm" onClick={() => test(a)} disabled={testing === a._id}>
+              <button className="btn secondary sm" onClick={() => test(a)} disabled={testing === a._id||a.connectionRetired}>
                 {testing === a._id ? 'Sending…' : 'Send test'}</button>
               {a.tracking && <button className="btn secondary sm" onClick={() => testTracking(a)} disabled={trackTesting === a._id}>
                 {trackTesting === a._id ? 'Testing…' : 'Test tracking'}</button>}
               {a.tracking && ['imap','pop3','mailapi','hostinger','microsoft','google'].includes(a.tracking.method) && <button className="btn ghost sm" disabled={trackTesting === a._id} onClick={() => syncTracking(a)}>Sync bounces</button>}
               {(a.tracking?.method==='webhook'||a.tracking?.method==='hostinger') && <button className="btn ghost sm" onClick={()=>setShowWebhook(showWebhook===a._id?'':a._id)}>Webhook URL</button>}
-              {!['microsoft','google'].includes(a.authMethod)&&<button className="btn ghost sm" onClick={() => startEditTracking(a)}>Update tracking</button>}
+              {!['microsoft','google'].includes(a.authMethod)&&!a.connectionRetired&&<button className="btn ghost sm" onClick={() => startEditTracking(a)}>Update tracking</button>}
+              {a.connectionRetired&&<button className="btn secondary sm" onClick={()=>{setMethod('smart');setSmartReconnect(a);window.scrollTo({top:0,behavior:'smooth'});}}>Reconnect mailbox</button>}
               {a.authMethod==='google'&&<button className="btn secondary sm" disabled={!!microsoftBusy} onClick={()=>connectGoogle(a)}>Reconnect Google</button>}
               {a.authMethod==='smtp'&&<button className="btn ghost sm" onClick={()=>{setMethod('smart');setSmartReconnect(a);window.scrollTo({top:0,behavior:'smooth'});}}>Smart reconnect</button>}
               {(a.authMethod==='microsoft'||/office365|outlook/i.test(a.smtpHost||''))&&<button className="btn secondary sm" disabled={!!microsoftBusy} onClick={()=>connectMicrosoft(a)} title="Sign in as this same primary mailbox; account history is retained">{microsoftBusy===a._id?'Opening Microsoft…':a.authMethod==='microsoft'?'Reconnect Microsoft':'Connect with Microsoft'}</button>}
@@ -403,7 +413,7 @@ export default function AccountConnector() {
             </>}
           </td>
           </tr>
-          {showWebhook===a._id && a.tracking?.webhookPath && <tr><td colSpan={5} style={{background:'var(--surface)'}}>
+          {showWebhook===a._id && a.tracking?.webhookPath && <tr><td colSpan={6} style={{background:'var(--surface)'}}>
             <div className="row" style={{gap:8,alignItems:'center',flexWrap:'wrap'}}>
              <div style={{flex:'1 1 380px'}}><div className="muted" style={{fontSize:11}}>{a.tracking.method==='hostinger'?'Inbound webhook URL (registered automatically at Hostinger)':'Webhook URL — paste at your provider'}</div>
               <code style={{fontSize:11.5,wordBreak:'break-all'}}>{webhookBase}{a.tracking.webhookPath}</code></div>
@@ -416,7 +426,7 @@ export default function AccountConnector() {
               ? <>Hostinger hMail POSTs <code>message.received</code> to this URL with <code>Authorization: Bearer &lt;secret&gt;</code> — no manual setup needed; it was provisioned by us via the Mail API.</>
               : <>Provider must sign each payload with HMAC-SHA256 (hex) using this secret in the <code>x-webhook-signature</code> header. A failed test never removes the mailbox.</>}</div>
           </td></tr>}
-          {editTrack===a._id && <tr><td colSpan={5} style={{background:'var(--surface)'}}>
+          {editTrack===a._id && <tr><td colSpan={6} style={{background:'var(--surface)'}}>
             <div className="row" style={{gap:8,flexWrap:'wrap',alignItems:'center'}}>
              {[...(isLegacyTrack(a.tracking?.method) ? [a.tracking.method] : []), ...TRACK_OPTIONS].map(k =>
               <button key={k} className={`chip ${editCfg?.method===k?'chip-active':''}`}
@@ -431,8 +441,8 @@ export default function AccountConnector() {
             </div>
           </td></tr>}
         </Fragment>)}
-        {!accounts.length && <tr><td colSpan={5} className="empty">No accounts connected yet</td></tr>}
-      </tbody></table></div>
+        {accountsLoaded&&!accountsError&&!accounts.length && <tr><td colSpan={6} className="empty">No accounts connected yet</td></tr>}
+      </tbody></table></div>}
     </div>
 
     {confirmDel && <Modal title={`Disconnect ${confirmDel.fromEmail}?`} onClose={()=>setConfirmDel(null)}

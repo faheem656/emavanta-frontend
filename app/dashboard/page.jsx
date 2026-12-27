@@ -130,10 +130,10 @@ export default function Overview(){
    return <div className="card luxe-card" style={{padding:20,marginBottom:14}}>
     <div className="mini-row">
      <div><h2 style={{margin:0}}>Email verification</h2>
-      <span className="muted" style={{fontSize:12}}>Invalid addresses are blocked before sending · every check costs 1 credit</span></div>
+      <span className="muted" style={{fontSize:12}}>Invalid addresses are blocked before sending · definitive checks use 1 credit; Unknown/Error refunded</span></div>
      <div className="row" style={{gap:8}}>
       <Link className="btn secondary sm" href="/dashboard/verification">Open verification</Link>
-      <Link className="btn sm" href="/dashboard/billing">Top up credits</Link>
+      <Link className="btn sm" href="/dashboard/subscriptions">Top up credits</Link>
      </div>
     </div>
     <div style={{display:'grid',gridTemplateColumns:'minmax(220px,1fr) 2fr',gap:20,marginTop:14,alignItems:'center'}}>

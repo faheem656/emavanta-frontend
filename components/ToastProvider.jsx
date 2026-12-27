@@ -11,7 +11,7 @@ export const useToast = () => useContext(Ctx);
  *   toast('Saved')                                   → green toast
  *   toast('Nope','error')                            → red toast
  *   toast({ title:'Seat limit reached', message:'…', level:'warn',
- *           actions:[{ label:'Buy seats', href:'/dashboard/billing' }] })
+ *           actions:[{ label:'Buy seats', href:'/dashboard/subscriptions' }] })
  */
 export default function ToastProvider({children}){
   const [items,setItems] = useState([]);

@@ -74,7 +74,7 @@ export default function PlanCards({ compact = false, onChanged }) {
         const price = cycle === 'annual' ? Math.round((p.yearly || p.monthly * 10) / 12) : p.monthly;
         return <div className={`plan-card ${p.code === 'growth' ? 'featured' : ''} ${isCurrent ? 'current' : ''}`} key={p.code}>
           {isCurrent && <span className="plan-flag">Current plan</span>}
-          {p.code === 'growth' && !isCurrent && <span className="plan-flag alt">Most popular</span>}
+          {p.code === 'growth' && !isCurrent && <span className="plan-flag alt">Featured plan</span>}
           <div className="plan-name">{p.name}</div>
           <div className="plan-price">
             <span className="amt">${price}</span><span className="per">/mo</span>

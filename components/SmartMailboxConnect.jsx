@@ -44,7 +44,7 @@ export default function SmartMailboxConnect({onConnected,onManual,reconnectAccou
     <label className="smart-confirm"><input type="checkbox" checked={confirmed} disabled={!!busy} onChange={e=>{setConfirmed(e.target.checked);setPassword('');}}/> I confirm {provider.name} hosts this mailbox.</label>
     <p className="smart-small">{provider.note}</p>
     {confirmed&&<form onSubmit={e=>{e.preventDefault();connect();}}><label htmlFor="smart-mailbox-password">Mailbox password / app password</label><input id="smart-mailbox-password" type="password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)} disabled={!!busy} required maxLength={2048}/>
-     <p className="smart-small">Encrypted when saved. We test sending and Inbox read access; the connection check does not send an email.</p><button className="btn smart-submit" type="submit" disabled={!!busy||!password}>{busy==='connect'?'Verifying sending & tracking…':'Verify & connect mailbox'}</button></form>}
+     <p className="smart-small">Saved passwords use application encryption; the server decrypts them to connect. We test sending and Inbox read access; the connection check does not send an email.</p><button className="btn smart-submit" type="submit" disabled={!!busy||!password}>{busy==='connect'?'Verifying sending & tracking…':'Verify & connect mailbox'}</button></form>}
     <details className="ms-consent-note"><summary>Automatically selected settings</summary><p>SMTP: {provider.smtp.host}:{provider.smtp.port} · TLS<br/>IMAP: {provider.imap.host}:{provider.imap.port} · TLS</p></details>
    </>}
   </div>}

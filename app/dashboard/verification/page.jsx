@@ -151,7 +151,7 @@ export default function VerificationCenter() {
     <PageHead title="Verification" subtitle="Check every address before you send — limits, lists and results in one place"
       actions={<div className="row">
         <button className="btn ghost sm" onClick={load}><Icon name="refresh" size={14}/> Refresh</button>
-        <Link className="btn secondary sm" href="/dashboard/billing">Top up credits</Link>
+        <Link className="btn secondary sm" href="/dashboard/subscriptions">Top up credits</Link>
       </div>} />
 
     {/* ── LIMITS — packs only (no plan includes verification credits) ── */}
@@ -164,7 +164,7 @@ export default function VerificationCenter() {
             ? <>One-time pack balance — <b>never expires</b>. Plans include none.</>
             : <>No credits yet — plans don’t include any. Verification is bought as packs.</>}
         </div>
-        <Link className="btn secondary sm" style={{ marginTop:10 }} href="/dashboard/billing#packs">Buy a pack</Link>
+        <Link className="btn secondary sm" style={{ marginTop:10 }} href="/dashboard/subscriptions#packs">Buy a pack</Link>
       </div>
 
       <div className="card">

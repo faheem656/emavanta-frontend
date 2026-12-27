@@ -20,6 +20,6 @@ export default function ResilientNavLink({ href, onClick, children, ...props }) 
     if (event.defaultPrevented) return;
     const target=recoveryTarget({href:String(href), current:window.location.href, origin:window.location.origin,
       button:event.button, modified:event.metaKey||event.ctrlKey||event.shiftKey||event.altKey, target:props.target});
-    if(target)recovery.current?.begin(target);
+    if(target){window.dispatchEvent(new CustomEvent('emavanta:navigation-start',{detail:{href:target,label:props['aria-label']||event.currentTarget.textContent||'workspace'}}));recovery.current?.begin(target);}
   }}>{children}</Link>;
 }

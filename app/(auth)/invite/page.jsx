@@ -45,7 +45,7 @@ export default function Invite(){
  const ready=info&&!expired&&!done;
  return <main className="invite-journey" data-invite-version="r56">
   <section className="iv-story" aria-labelledby="invite-title">
-   <Link className="iv-brand" href="/" aria-label="Emavanta home"><img src="/emavanta-logo.webp" alt="Emavanta" width="162" height="38"/></Link>
+   <Link className="iv-brand" href="/" aria-label="Emavanta home"><img src="/brand/r76/emavanta-lockup-dark.svg" alt="Emavanta" width="208" height="42"/></Link>
    <div className="iv-story-copy"><span className="iv-eyebrow"><span/> A SPACE TO DO GREAT THINGS</span><h1 id="invite-title">Good work.{' '}<br/>Great people.<br/><em>Your next chapter.</em></h1><p>Your team has saved you a place. Let’s get you settled into your new workspace.</p></div>
    <div className="iv-workspace-art" aria-hidden="true"><div className="iv-art-top"><span className="iv-art-dots">● ● ●</span><span>YOUR TEAM WORKSPACE</span><span>↗</span></div><div className="iv-art-inner"><div className="iv-avatars"><i>A</i><i>M</i><i className="iv-you">You</i><span>Better, together.</span></div><div className="iv-art-welcome">A place for your next big idea.</div><div className="iv-art-grid"><div><span className="iv-mini-icon">✦</span><b>Create</b><span>Make it yours</span></div><div><span className="iv-mini-icon">↗</span><b>Collaborate</b><span>Move as one</span></div><div><span className="iv-mini-icon">✓</span><b>Connect</b><span>Stay in sync</span></div></div></div><div className="iv-art-note"><Mark kind="lock"/> Your password. Your account.</div></div>
    <div className="iv-story-footer"><span><Mark kind="lock"/> Single-use invitation</span><Link href="/legal/privacy">Privacy policy ↗</Link></div>
@@ -71,7 +71,7 @@ export default function Invite(){
      <div className="iv-reassurance"><Mark kind="lock"/> Only your invited account can use this link.</div>
     </>}
     {done&&<div className="iv-complete"><div className="iv-success-note" role="status"><Mark/><span>Ready for <strong>{done.email}</strong><small>This invitation has been used and is now closed.</small></span></div><p>Sign in with {info?.existingAccount?'your existing password':'the password you just created'}. If your account uses two-factor authentication, you’ll be asked for your code.</p><button type="button" className="iv-submit" disabled={busy} onClick={signIn}><span>{busy?'Opening sign in…':'Continue to sign in'}</span><Mark kind="arrow"/></button></div>}
-    {!ready&&!done&&<div className="iv-unavailable">{error&&<p className="iv-error" role="alert">{error}</p>}<p>Invitations last 30 minutes. Used, expired, replaced or cancelled links cannot be reused.</p><Link href="/signin" className="iv-submit"><span>Back to sign in</span><Mark kind="arrow"/></Link></div>}
+    {!ready&&!done&&<div className="iv-unavailable">{error&&<p className="iv-error" role="alert">{error}</p>}<p>Invitations last 10 or 30 minutes, as selected by your admin. Used, expired, replaced or cancelled links cannot be reused.</p><Link href="/signin" className="iv-submit"><span>Back to sign in</span><Mark kind="arrow"/></Link></div>}
     <div className="iv-help">A little help? <Link href="/contact">We’re here for you ↗</Link></div>
    </div>
    <div className="iv-bottomline"><span>© {new Date().getFullYear()} Emavanta</span><span>Made for working together.</span></div>

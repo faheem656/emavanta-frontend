@@ -1,0 +1,79 @@
+/* R66: shared interaction/accessibility layer; public form embeds remain isolated. */
+.skip-link { position:fixed; top:10px; left:12px; z-index:10000; padding:12px 18px; background:#142b4d; color:#fff; border-radius:10px; box-shadow:0 8px 24px #142b4d33; transform:translateY(-180%); }
+.skip-link:focus { transform:translateY(0); outline:3px solid #93c5fd; outline-offset:3px; }
+:where(.shell,.mkt) :where(a,button,input,textarea,select,summary,[tabindex]):focus-visible { outline:3px solid #3778e4; outline-offset:3px; }
+:where(.shell,.mkt) :where(button,a,input,select,textarea) { -webkit-tap-highlight-color:transparent; }
+.shell .page-head h1 { font-size:clamp(24px,2.4vw,32px); letter-spacing:-.035em; line-height:1.18; }
+.shell .page-head .muted { line-height:1.65; max-width:74ch; }
+.shell .card { border-color:#dce5f1; box-shadow:0 6px 22px #17365e06; }
+.shell .notice { line-height:1.65; overflow-wrap:anywhere; }
+.shell :where(.empty,.empty-state) { line-height:1.7; text-wrap:pretty; }
+.shell :where(.table-card,.table-wrap) { scrollbar-width:thin; scrollbar-color:#b7c9e4 transparent; }
+.shell :where(th,td) { vertical-align:middle; }
+.shell :where(.badge,.stat,.stat-label) { font-variant-numeric:tabular-nums; }
+.shell :where(input,select,textarea):disabled { background:#f3f6fb; color:#637791; cursor:not-allowed; }
+.shell input[readonly] { background:#f5f8fc; }
+.shell .btn:not(:disabled), .mkt .btn:not(:disabled) { transition:box-shadow .15s ease, background-color .15s ease, border-color .15s ease; }
+.shell .btn:not(:disabled):hover { box-shadow:0 3px 9px #17365e14; }
+.shell .tabs > button { min-height:44px; }
+.shell .tabs > button:focus-visible { outline-offset:-4px; border-radius:6px; }
+.shell .topbar-search:focus-within { box-shadow:0 0 0 3px #2563eb14; border-color:#86aef0; }
+.mkt .au-field .au-error { line-height:1.55; }
+.mkt .au-field:focus-within .au-label { color:#1e51a3; }
+.shell .campaign-policy-help { padding:12px 14px; border:1px solid #d9e6f8; border-radius:10px; background:#f3f7fe; font-size:12px; line-height:1.65; color:#496383; }
+@media(max-width:700px) {
+  .shell .page-head { gap:14px; }
+  .shell :where(.btn,.icon-btn,.chip) { min-height:44px; }
+  .shell :where(input:not([type=checkbox]):not([type=radio]),select,textarea), .mkt .au-field :where(input,select,textarea) { font-size:16px; }
+  .shell .notice { padding:12px; }
+  .shell .modal-footer { gap:8px; }
+  .shell .empty { padding:26px 14px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  :where(.shell,.mkt) *, :where(.shell,.mkt) *::before, :where(.shell,.mkt) *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
+}
+@media(forced-colors:active) {
+  .skip-link, .shell .btn, .mkt .btn { border:1px solid ButtonText; }
+  .shell .nav a[aria-current=page] { outline:2px solid Highlight; }
+}
+
+/* R67 mailbox-level controls */
+.mailbox-limit-intro p{max-width:90ch;color:var(--muted);font-size:13px;line-height:1.65;margin:8px 0 20px}
+.mailbox-limit{width:220px;padding:12px;background:#f7faff;border:1px solid #dce7f6;border-radius:12px}
+.mailbox-limit-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.mailbox-limit-summary .badge{font-size:10px;white-space:nowrap}
+.mailbox-limit-meter{height:5px;border-radius:99px;background:#e2eaf5;margin:9px 0 12px;overflow:hidden}
+.mailbox-limit-meter i{height:100%;display:block;background:#3974e8;border-radius:inherit}
+.mailbox-limit-controls{display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.mailbox-limit-controls input{width:108px;min-width:0;padding:8px}
+.mailbox-limit small{display:block;color:#60738e;font-size:11px;line-height:1.6}
+.mailbox-limit-notice{font-size:11px;line-height:1.55;color:#234e91;margin-top:7px}
+@media(max-width:700px){.mailbox-limit-controls input{font-size:16px}.mailbox-limit-controls .btn{min-height:44px}}
+
+/* R67: transparent storage status, no absolute whole-database security claims. */
+.data-protection-card{padding:20px;margin-bottom:20px}
+.data-protection-card h2{display:flex;align-items:center;gap:8px;margin:0}
+.data-protection-card>.mini-row{gap:12px;flex-wrap:wrap}
+.data-protection-card>p{line-height:1.65;max-width:90ch;color:var(--muted,#657085)}
+.data-protection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.data-protection-grid>div{border:1px solid var(--line,#dfe5ee);padding:14px;border-radius:12px;min-width:0}
+.data-protection-grid b,.data-protection-grid span{display:block}
+.data-protection-grid span{font-size:13px;line-height:1.6;margin-top:6px;color:var(--muted,#657085)}
+@media(max-width:700px){.data-protection-grid{grid-template-columns:1fr}.data-protection-card{padding:16px}}
+
+/* Connected-mailbox cards keep the allowance usable without sideways scrolling. */
+@media(max-width:760px){
+ .shell .connected-accounts-scroll{overflow:visible}
+ .shell .connected-accounts-scroll .mailbox-accounts-table{display:block;min-width:0!important;width:100%;border:0}
+ .shell .mailbox-accounts-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .shell .mailbox-accounts-table tbody{display:block;width:100%}
+ .shell .mailbox-accounts-table tbody>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px 0;border-bottom:1px solid #e4ebf5}
+ .shell .mailbox-accounts-table tbody>tr:last-child{border-bottom:0}
+ .shell .mailbox-accounts-table tbody>tr>td{display:block;min-width:0!important;max-width:100%;padding:0;border:0;white-space:normal;overflow-wrap:anywhere}
+ .shell .mailbox-accounts-table td[data-label]::before{content:attr(data-label);display:block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#667b96;margin-bottom:6px}
+ .shell .mailbox-accounts-table td[data-label="Mailbox"],.shell .mailbox-accounts-table td[data-label="Daily allowance"],.shell .mailbox-accounts-table td[data-label="Status"],.shell .mailbox-accounts-table td[data-label="Actions"],.shell .mailbox-accounts-table td[colspan]{grid-column:1/-1}
+ .shell .mailbox-accounts-table td[data-label="Actions"]{display:flex}
+ .shell .mailbox-accounts-table td[data-label="Actions"]::before{width:100%}
+ .shell .mailbox-accounts-table .mailbox-limit{width:100%;box-sizing:border-box}
+ .shell .mailbox-accounts-table .mailbox-limit-controls input{flex:1}
+}

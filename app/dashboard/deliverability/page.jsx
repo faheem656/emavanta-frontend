@@ -39,7 +39,7 @@ export default function Deliverability(){
  };
  const runSeed = async () => {
   setBusy('seed');
-  try { setSeed(await post('/deliverability/seed-tests',{ seedList:['gmail.com','outlook.com','yahoo.com'] })); toast('Seed test queued'); }
+  try { setSeed(await post('/deliverability/seed-tests',{ seedList:['gmail.com','outlook.com','yahoo.com'] })); toast('Seed-test request recorded; no inbox placement measured'); }
   catch(e){ notify(toast, e); } finally { setBusy(''); }
  };
 
@@ -48,16 +48,16 @@ export default function Deliverability(){
  if (!loaded) return <PageSkeleton kind="deliverability" />;
  return <>
   <PageHead title="Deliverability" subtitle="Guard your domain reputation — advice only, your mailbox stays yours"
-   actions={<button className="btn sm" onClick={runSeed} disabled={busy==='seed'}><Icon name="bolt" size={15}/> {busy==='seed'?'Queuing…':'Run seed test'}</button>}/>
+   actions={<button className="btn sm" onClick={runSeed} disabled={busy==='seed'}><Icon name="bolt" size={15}/> {busy==='seed'?'Recording…':'Record seed-test request'}</button>}/>
 
   <div className="grid" style={{ gridTemplateColumns:'1fr 1fr 1fr', alignItems:'stretch' }}>
    <div className="card luxe-card score-card">
-    <div className="stat-label">Overall health</div>
+    <div className="stat-label">Advisory event indicator</div>
     <div className="score-ring" style={{ ['--pct']:ring }}>
       <div className="score-inner"><b>{score ?? '—'}</b><span>/100</span></div>
     </div>
     <span className={`badge ${band(reputation?.aggregate?.band)}`}>{reputation?.aggregate?.band || 'waiting for data'}</span>
-    <p className="muted" style={{ fontSize:12 }}>Blended from bounces, complaints, authentication and pacing across your mailboxes.</p>
+    <p className="muted" style={{ fontSize:12 }}>A heuristic from recorded bounce, complaint and deferral rates. It is not an external reputation measurement; little or no event data can still produce a high score.</p>
    </div>
 
    <div className="card luxe-card">
@@ -67,13 +67,13 @@ export default function Deliverability(){
       <div className="stream-row" key={k}><span className={`stream-dot ${k}`}/><b style={{ textTransform:'capitalize' }}>{k}</b>
        <span className="muted">{typeof v === 'string' ? 'separate identity' : v?.note || 'keep isolated'}</span></div>)}
     </div>
-    <p className="muted" style={{ fontSize:12 }}>Transactional, marketing and cold outreach should never share a domain.</p>
+    <p className="muted" style={{ fontSize:12 }}>Consider separate accounts or domains for different message streams, following your provider’s guidance.</p>
    </div>
 
    <div className="card luxe-card">
-    <div className="stat-label">Seed test</div>
+    <div className="stat-label">Seed-test request record</div>
     <div className="stat" style={{ fontSize:26 }}>{seed?.status || 'Not run'}</div>
-    <p className="muted" style={{ fontSize:12 }}>{seed?.scores?.grade ? `Inbox placement grade ${seed.scores.grade}` : 'Sends to Gmail, Outlook and Yahoo seed boxes and reports where you landed.'}</p>
+    <p className="muted" style={{ fontSize:12 }}>{'This control records a request only. It does not send to monitored seed inboxes or measure inbox placement. No placement result is available from this workflow.'}</p>
     {seed && <div className="row" style={{ gap:6, marginTop:6 }}>
      {Object.entries(seed.scores || {}).slice(0,3).map(([k,v]) => <span className="badge" key={k}>{k}: {v}</span>)}
     </div>}
@@ -82,11 +82,11 @@ export default function Deliverability(){
 
   <div className="grid" style={{ gridTemplateColumns:'1.25fr .75fr', alignItems:'start', marginTop:16 }}>
    <div className="card luxe-card">
-    <div className="mini-row"><div><h2 style={{ margin:0 }}>Domain authentication</h2>
-      <p className="muted" style={{ margin:'4px 0 0' }}>SPF, DKIM and DMARC records you add at your DNS host. We never ask for DNS access.</p></div></div>
+    <div className="mini-row"><div><h2 style={{ margin:0 }}>Domain record examples</h2>
+      <p className="muted" style={{ margin:'4px 0 0' }}>Illustrative SPF, DKIM and DMARC record shapes—not your provider’s actual keys, a DNS verification or ready-to-publish configuration. Replace placeholders using your real provider’s instructions.</p></div></div>
     <div className="row" style={{ marginTop:12 }}>
      <input style={{ flex:1 }} value={domain} onChange={e=>setDomain(e.target.value)} placeholder="yourdomain.com"/>
-     <button className="btn sm" onClick={checkDns} disabled={busy==='dns'}>{busy==='dns'?'Checking…':'Show records'}</button>
+     <button className="btn sm" onClick={checkDns} disabled={busy==='dns'}>{busy==='dns'?'Preparing…':'Show examples'}</button>
     </div>
     {advice && <div style={{ marginTop:14 }}>
      <table><thead><tr><th>Type</th><th>Host</th><th>Value</th><th></th></tr></thead><tbody>
@@ -97,24 +97,24 @@ export default function Deliverability(){
        <td><button className="btn ghost sm" onClick={()=>navigator.clipboard?.writeText(r.value).then(()=>toast('Value copied'))}>Copy</button></td>
       </tr>)}
      </tbody></table>
-     <p className="muted" style={{ marginTop:10, fontSize:12 }}>{advice.note}</p>
+     <p className="muted" style={{ marginTop:10, fontSize:12 }}>These are examples only. Do not publish placeholder keys, example domains or an unreviewed DMARC policy. This action does not verify live DNS.</p>
     </div>}
    </div>
 
    <div className="card luxe-card">
-    <h2>Mailbox reputation</h2>
+    <h2>Advisory account indicators</h2>
     {reputation?.accounts?.length ? reputation.accounts.map(a=><div key={a.accountId} className="rep-row">
       <div><b style={{ fontSize:12.5 }}>{a.email || a.accountId}</b>
        <div className="minibar"><i style={{ width:`${Math.min(100, a.score || 0)}%`, background:a.band==='healthy'?'#0f9d6e':a.band==='critical'?'#d64550':'#b98118' }}/></div></div>
       <span className={`badge ${band(a.band)}`}>{a.score}</span>
-    </div>) : <div className="empty">Connect a mailbox to see per-account scores. <Link href="/dashboard/accounts">Connect now</Link></div>}
+    </div>) : <div className="empty">Connect a mailbox to see advisory account indicators. <Link href="/dashboard/accounts">Connect now</Link></div>}
     {!accounts.length && <p className="muted" style={{ fontSize:12 }}>Nothing sends until you connect your own mailbox — we do not supply inboxes, IPs or domains.</p>}
    </div>
   </div>
 
   <div className="card luxe-card" style={{ marginTop:16 }}>
-   <div className="mini-row"><div><h2 style={{ margin:0 }}>Warmup ramp</h2>
-     <p className="muted" style={{ margin:'4px 0 0' }}>Start small on a new mailbox and double volume gradually — this is the safest path to full volume.</p></div></div>
+   <div className="mini-row"><div><h2 style={{ margin:0 }}>Illustrative volume ramp</h2>
+     <p className="muted" style={{ margin:'4px 0 0' }}>A calculated planning example, not an applied mailbox setting, automated warmup exchange or a proven safe volume. Configure real limits separately and follow your provider’s guidance.</p></div></div>
    <div className="ramp">
     {(plan.length ? plan : RAMP.map((v,i)=>({ day:i+1, volume:v }))).map(p=><div className="ramp-col" key={p.day||p.volume}>
       <div className="ramp-bar" style={{ height:`${Math.max(8, (p.volume / Math.max(...(plan.map(x=>x.volume).concat(RAMP)))) * 120)}px` }}>

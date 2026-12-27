@@ -17,7 +17,8 @@ import { CampaignTableSkeleton } from '../../../components/SectionSkeletons';
 const arr = v => Array.isArray(v) ? v : (v?.items || []);
 const cadence = c => {
   const p = c.sendPolicy || {};
-  return `${p.minDelaySec || 45}–${p.maxDelaySec || 90}s · ${p.dailyCap || 50}/day`;
+  const interval = c.sendMode === 'blast' ? 'Blast' : c.gapSeconds ? `${c.gapSeconds}s interval` : `${p.minDelaySec || 45}–${p.maxDelaySec || 90}s`;
+  return `${interval} · ${p.dailyCap || 50}/day · campaign-wide`;
 };
 const statusTone = s => isCampaignRunning(s) ? 'ok' : s === 'paused' ? 'warn' : s === 'scheduled' ? 'warn' : s === 'completed' ? 'ok' : '';
 
@@ -207,7 +208,7 @@ export default function Campaigns(){
       onChange={e=>setForm({...form,minDelaySec:e.target.value})}/></div>
     <div><label>Max delay (sec)</label><input type="number" min={10} value={form.maxDelaySec}
       onChange={e=>setForm({...form,maxDelaySec:e.target.value})}/></div>
-    <div><label>Daily cap / account</label><input type="number" min={1} value={form.dailyCap}
+    <div><label>Campaign daily limit (UTC)</label><input type="number" min={1} value={form.dailyCap}
       onChange={e=>setForm({...form,dailyCap:e.target.value})}/></div>
    </div>
    <p className="muted" style={{marginTop:12,fontSize:12}}>At send time the campaign picks from your selected accounts using the rotation above. Human-like pacing is always on.</p>

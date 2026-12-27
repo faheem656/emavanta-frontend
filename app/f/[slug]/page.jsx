@@ -28,7 +28,7 @@ const load = cache(async slug => {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const form = await load(slug);
-  return { title: form?.name ? `${form.name} — ${form.organizationName || 'Emavanta'}` : 'Form', robots: { index: false } };
+  return { title: form?.name ? `${form.name}${form.whiteLabel?'':` — ${form.organizationName || 'Emavanta'}`}` : 'Form', robots: { index: false } };
 }
 
 export default async function HostedFormPage({ params }) {
@@ -40,13 +40,10 @@ export default async function HostedFormPage({ params }) {
     return <main className="hf-wrap">
       <div className="hf-card">
         <h1>This form is not available right now</h1>
-        <p className="hf-sub">The form service did not answer. If you own this page, check that the Emavanta API is running, then reload.</p>
+        <p className="hf-sub">The form service did not answer. Please try reloading this page shortly.</p>
       </div>
     </main>;
   }
 
-  return <main className="hf-wrap">
-    <HostedForm form={form} />
-    {!form.whiteLabel && <a className="hf-credit" href="/" rel="noopener">Powered by Emavanta</a>}
-  </main>;
+  return <HostedForm form={form} />;
 }

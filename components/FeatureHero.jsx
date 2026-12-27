@@ -1,9 +1,4 @@
-export default function FeatureHero({ eyebrow, title, lead, bullets = [] }) {
-  return <header className="hero2 feature-premium" style={{paddingBottom:30}}>
-    <div className="feature-orbit" aria-hidden="true"><span>✦</span><i>✉</i><b>✳</b></div>
-    <div className="badge ok">{eyebrow}</div>
-    <h1 style={{fontSize:46}}>{title}</h1>
-    <p className="lead">{lead}</p>
-    {bullets.length>0 && <div className="strip">{bullets.map(b=><span className="chip" key={b}>{b}</span>)}</div>}
-  </header>;
+import Link from 'next/link';
+export default function FeatureHero({eyebrow,title,lead,bullets=[]}){
+ return <header className="r75-feature-hero"><div className="container r75-feature-hero-inner"><div className="r75-feature-copy"><span className="section-tag">{eyebrow}</span><h1>{title}</h1><p className="lead">{lead}</p>{bullets.length>0&&<div className="strip">{bullets.map(b=><span className="chip" key={b}>{b}</span>)}</div>}<div className="row r75-feature-actions"><Link className="btn r75-gold-btn" href="/signup">Create your workspace ↗</Link><Link className="r75-text-link" href="/pricing">Explore plans →</Link></div></div><div className="r75-feature-motif" aria-hidden="true"><span>EMAVANTA / THOUGHTFUL BY DESIGN</span><svg viewBox="0 0 360 280" fill="none"><ellipse cx="180" cy="140" rx="156" ry="105" stroke="currentColor"/><ellipse cx="180" cy="140" rx="113" ry="135" stroke="currentColor" transform="rotate(35 180 140)"/><rect x="103" y="87" width="154" height="107" rx="12" stroke="currentColor"/><path d="m106 95 74 57 74-57M108 188l51-50m93 50-51-50" stroke="currentColor"/><circle cx="303" cy="83" r="5" fill="currentColor"/></svg><span>YOUR ACCOUNTS. YOUR PACE.</span></div></div></header>;
 }

@@ -14,7 +14,24 @@ resolveSiteOrigin(); // Fail early rather than build with an incorrect public si
 
 const nextConfig = {
   reactStrictMode: true,
+  // JWE/base64/JSON escaping adds overhead; API still enforces the original decrypted-body limits.
+  experimental: { middlewareClientMaxBodySize: '20mb' },
   outputFileTracingRoot: dirname(fileURLToPath(import.meta.url)),
+  async headers() {
+    const shared = [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+      ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }] : [])
+    ];
+    return [
+      { source: '/:path*', headers: shared },
+      // Public hosted forms intentionally remain embeddable.
+      ...['/dashboard/:path*', '/signin', '/signup', '/invite', '/reset-password', '/forgot-password', '/verify-email'].map(source => ({
+        source, headers: [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }]
+      }))
+    ];
+  },
   async rewrites() {
     return [
       { source: '/u/:path*', destination: `${origin}/u/:path*` },
@@ -24,10 +41,11 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      { source: '/dashboard/billing', destination: '/dashboard/subscriptions', permanent: false },
       // Legacy/marketing links (and any Stripe return URL from an older deploy)
-      { source: '/billing', destination: '/dashboard/billing', permanent: false },
-      { source: '/billing/:path*', destination: '/dashboard/billing', permanent: false },
-      { source: '/checkout', destination: '/dashboard/billing?checkout=1', permanent: false },
+      { source: '/billing', destination: '/dashboard/subscriptions', permanent: false },
+      { source: '/billing/:path*', destination: '/dashboard/subscriptions', permanent: false },
+      { source: '/checkout', destination: '/dashboard/subscriptions?checkout=1', permanent: false },
       { source: '/inbox', destination: '/dashboard', permanent: false },
       { source: '/tracking', destination: '/dashboard/campaigns', permanent: false }
     ];

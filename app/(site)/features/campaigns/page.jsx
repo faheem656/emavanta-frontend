@@ -1,16 +1,71 @@
 import {pageMetadata} from '../../../../lib/seo.mjs';
 import FeaturePage from '../../../../components/FeaturePage';
-export const metadata=pageMetadata({title:'Email Campaign Software for Your Own Sending Accounts',description:'Create marketing, outreach and transactional campaigns with your own accounts. Set sending schedules and review live progress and delivery feedback.',path:'/features/campaigns'});
-export default function Page(){return <FeaturePage related={[['/features/verification','Email verification','Review your list before sending.'],['/features/outreach','Outreach','Human-paced 1-to-1 sequences.'],['/features/deliverability','Deliverability','Keep every stream healthy.'],['/features/analytics','Analytics','One metric dictionary for every report.']]} eyebrow="Campaign engine" title="Campaigns with visibility and control" lead="Plan and manage email campaigns using your own sending accounts, with queued work and visibility into delivery status."
- chips={['Outbox pattern','MongoDB queue retries','Dead-letter jobs','Idempotency keys','A/Z ready','Rate limits']}
- code={`POST /campaigns/:id/launch
- → preflight(tokens, links, unsubscribe)
- → reserveQuota(atomic)
- → outbox_events (same Mongo transaction)
- → relay → queue → worker → your account`}
- sections={[
-  {icon:'▤',title:'Launch with confidence',body:'A confirmation screen shows the account pool, estimated daily volume and finish date. A dry run renders real messages to seed contacts first.',points:['Preflight blockers','Dry run','Account eligibility','Quota check']},
-  {icon:'⇄',title:'Account rotation',body:'Round-robin, weighted, least-used, random-jitter or sticky-by-contact. A failing account cools down and remaining work routes to healthy ones.',points:['No cross-stream failover','Per-account health','SentToday counters','Audit per message']},
-  {icon:'♻',title:'Reliable by construction',body:'Queued jobs can be retried; ambiguous provider outcomes should be reviewed before resending.',points:['At-least-once processing','Retry handling','Delivery status','Operational review']},
-  {icon:'◧',title:'Separate streams',body:'Transactional, marketing and outreach traffic use different accounts and worker lanes, so a bulk blast never blocks an OTP.',points:['Priority lanes','Per-stream caps','Dedicated domains','Failure isolation']}
- ]}/>;}
+export const metadata=pageMetadata({"title": "Human-Paced Email Campaign Software", "description": "Send email campaigns through your own accounts with controlled intervals, sending windows, timezone settings and campaign and mailbox daily caps.", "path": "/features/campaigns"});
+const content={
+  "eyebrow": "Human-paced campaigns",
+  "title": "Every email. A more human pace.",
+  "lead": "Give each message a little space. Choose the interval, working days, timezone and daily limits for campaigns sent through the accounts you already own.",
+  "chips": [
+    "Intervals from 10 seconds",
+    "Working windows",
+    "Campaign & mailbox caps",
+    "Your own accounts"
+  ],
+  "sections": [
+    {
+      "title": "Choose the space between emails",
+      "body": "Select 10 seconds, 30 seconds or a longer interval in the human-paced campaign wizard. This is fixed-interval pacing without random jitter, not simulated typing.",
+      "points": [
+        "Selected interval",
+        "Separate human-paced and blast modes",
+        "Timing remains subject to queues and providers"
+      ]
+    },
+    {
+      "title": "Work inside your sending window",
+      "body": "Choose the campaign timezone, days of the week, start time and end time. Waiting work remains subject to that configured window.",
+      "points": [
+        "Timezone selection",
+        "Selected working days",
+        "Start and end times"
+      ]
+    },
+    {
+      "title": "Keep daily capacity bounded",
+      "body": "Set a campaign daily cap and manage each mailbox’s daily allowance. Available provider capacity and workspace entitlements can further limit sending.",
+      "points": [
+        "Campaign daily cap",
+        "Mailbox daily allowance",
+        "Visible account selection and rotation"
+      ]
+    },
+    {
+      "title": "Prepare, save, then decide",
+      "body": "Create and edit drafts in the same five-step workspace. Review recipients, content and preflight before explicitly confirming launch. Saving a draft does not launch it.",
+      "points": [
+        "One shared create/edit wizard",
+        "Explicit test-send action",
+        "Explicit review and launch"
+      ]
+    }
+  ],
+  "related": [
+    [
+      "/features/verification",
+      "Verify the audience",
+      "Separately credited checks before sending."
+    ],
+    [
+      "/features/templates",
+      "Prepare your message",
+      "Visual blocks, HTML, images and personalization."
+    ],
+    [
+      "/features/analytics",
+      "Understand progress",
+      "Estimates and recorded feedback, clearly separated."
+    ]
+  ],
+  "pacing": true
+};
+export default function Page(){return <FeaturePage {...content}/>;}

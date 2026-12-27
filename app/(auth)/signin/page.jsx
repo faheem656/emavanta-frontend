@@ -146,15 +146,15 @@ export default function Signin() {
   /* ------------------------------------------------------------ */
   /* Step 1 — email + password                                     */
   /* ------------------------------------------------------------ */
-  return <AuthShell eyebrow="Welcome back" title="Pick up where" highlight="your pipeline left off."
-    lead="Campaigns, replies and account health in one place — and the mailboxes stay yours, on your own domains."
-    bullets={['Human-like cadence keeps running while you sleep', 'Replies attributed back to the exact campaign', 'Usage visible before you hit a limit']}
+  return <AuthShell eyebrow="Welcome back" title="A little clarity." highlight="A better rhythm."
+    lead="Your campaigns, contacts and content, in one considered workspace. Your sending accounts stay yours."
+    bullets={['Human-paced campaigns with a selected interval', 'Sending windows and daily limits you control', 'Preparation and recorded progress in one place']}
     footer={<p className="au-note" style={{ textAlign: 'center' }}>
       New here? <Link href="/signup">Create a workspace</Link>
     </p>}>
     <div className="au-steps"><i className="on" /><i /></div>
     <h2>Sign in</h2>
-    <p className="au-sub">Use the email address this workspace was created with.</p>
+    <p className="au-sub">Use the email address linked to your account.</p>
     <form onSubmit={submit} noValidate>
       <AuthField label="Email" error={errors.email}>
         <input type="email" autoComplete="email" autoFocus value={form.email}
@@ -170,7 +170,7 @@ export default function Signin() {
         </div>
       </AuthField>
       <div className="au-row">
-        <label className="au-remember"><input type="checkbox" defaultChecked /> Keep me signed in</label>
+        <span className="au-hint">Use a device you trust.</span>
         <Link className="au-link" href="/forgot-password">Forgot password?</Link>
       </div>
       <button className="au-submit" type="submit" disabled={busy === 'password'}>
@@ -179,7 +179,7 @@ export default function Signin() {
     </form>
     {notice && <div className="au-alert error"><span className="au-dotmark warn" aria-hidden="true" /><span>{notice}</span></div>}
     <p className="au-alert info" style={{ marginTop: 14 }}>
-      <span className="au-dotmark info" aria-hidden="true" /><span><b>Two-factor ready.</b> If 2FA is on for your account, the code step appears right after your password.</span>
+      <span className="au-dotmark info" aria-hidden="true" /><span><b>Two-factor ready.</b> If 2FA is on for your account, you’ll also be asked for an authenticator code.</span>
     </p>
   </AuthShell>;
 }

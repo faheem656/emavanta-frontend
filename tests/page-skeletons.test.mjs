@@ -27,7 +27,7 @@ test('R54 every real page has a local, semantic route boundary',()=>{
  for(const file of pages){const boundary=file.replace(/page.jsx$/,'loading.jsx');assert.ok(fs.existsSync(boundary),file);const text=fs.readFileSync(boundary,'utf8');assert.match(text,/<PageSkeleton kind="[a-z-]+"/);assert.doesNotMatch(text,/variant="overview"|setTimeout|fetch\(/);}
 });
 test('R54 specific and dynamic routes do not inherit a generic overview layout',()=>{
- const pairs={'/dashboard/templates/new':'template-chooser','/dashboard/templates/abc':'template-editor','/dashboard/campaigns/abc/edit':'campaign-edit','/dashboard/campaigns/abc':'campaign-detail','/dashboard/campaigns/new':'campaign-wizard','/dashboard/automation/abc':'workflow-editor','/dashboard/billing?tab=plans':'billing','/features/verification':'feature','/legal/privacy':'legal','/f/signup-form':'hosted-form'};
+ const pairs={'/dashboard/templates/new':'template-chooser','/dashboard/templates/abc':'template-editor','/dashboard/campaigns/abc/edit':'campaign-edit','/dashboard/campaigns/abc':'campaign-detail','/dashboard/campaigns/new':'campaign-wizard','/dashboard/automation/abc':'workflow-editor','/dashboard/billing?tab=plans':'subscriptions','/features/verification':'feature','/legal/privacy':'legal','/f/signup-form':'hosted-form'};
  for(const [route,kind]of Object.entries(pairs))assert.equal(routing.skeletonForPath(route),kind,route);
 });
 test('R54 all semantic skeletons render accessible placeholders with bounded primitives',()=>{

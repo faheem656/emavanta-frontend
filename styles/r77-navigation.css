@@ -1,0 +1,34 @@
+/* R77: automatic session motion, exclusive navigation and shared luxury scrollbars. */
+:root{--ev-scroll-thumb:#a99460;--ev-scroll-hover:#8a7442;--ev-scroll-track:#eeeadf;scrollbar-width:thin;scrollbar-color:var(--ev-scroll-thumb) var(--ev-scroll-track)}
+body.premium-r75,body.premium-r75 *{scrollbar-width:thin;scrollbar-color:var(--ev-scroll-thumb) var(--ev-scroll-track)}
+body.premium-r75 .shell .sidebar{--ev-scroll-thumb:#b79b60;--ev-scroll-hover:#d5be84;--ev-scroll-track:#193236}
+body.premium-r75 .shell .sidebar .nav{scrollbar-color:var(--ev-scroll-thumb) var(--ev-scroll-track)}
+body.premium-r75 .shell :is(.table-card,.table-wrap){scrollbar-color:var(--ev-scroll-thumb) var(--ev-scroll-track)}
+:root::-webkit-scrollbar,body.premium-r75::-webkit-scrollbar,body.premium-r75 *::-webkit-scrollbar{width:10px;height:10px}
+:root::-webkit-scrollbar-track,body.premium-r75::-webkit-scrollbar-track,body.premium-r75 *::-webkit-scrollbar-track{background:var(--ev-scroll-track);border-radius:12px}
+:root::-webkit-scrollbar-thumb,body.premium-r75::-webkit-scrollbar-thumb,body.premium-r75 *::-webkit-scrollbar-thumb{background:var(--ev-scroll-thumb);border:2px solid var(--ev-scroll-track);border-radius:12px;min-height:36px}
+:root::-webkit-scrollbar-thumb:hover,body.premium-r75::-webkit-scrollbar-thumb:hover,body.premium-r75 *::-webkit-scrollbar-thumb:hover{background:var(--ev-scroll-hover)}
+:root::-webkit-scrollbar-corner,body.premium-r75 *::-webkit-scrollbar-corner{background:var(--ev-scroll-track)}
+/* No wheel interception, fake scrollbar, hidden tracks, or forced smooth scrolling. */
+body.premium-r75 .shell .nav-group-links{display:flex;flex-direction:column;gap:2px;min-width:0}
+body.premium-r75 .shell .nav-group-links[hidden]{display:none}
+body.premium-r75 .mkt .r74-header .nav-disclosure-caret{display:block;flex:none;transform:rotate(0deg);transform-origin:center;transition:transform .2s ease;color:#8a805e}
+body.premium-r75 .mkt .r74-header .nav-disclosure[aria-expanded=true]>.nav-disclosure-caret{transform:rotate(180deg)}
+body.premium-r75 .mkt .r74-header .nav-sheet-groups summary>.nav-sheet-caret{display:inline-flex;transform:rotate(0deg);transform-origin:center;transition:transform .2s ease;color:#8a805e}
+body.premium-r75 .mkt .r74-header .nav-sheet-groups details[open] summary>.nav-sheet-caret{transform:rotate(180deg)}
+body.premium-r75 .session-screen svg.session-ring{animation:emavanta-session-rotate .95s linear infinite}
+body.premium-r75 .session-screen .session-ring-alt{animation:emavanta-session-rotate 12s linear reverse infinite}
+body.premium-r75 .session-screen .session-bottom{gap:14px;line-height:1.6}
+body.premium-r75 .session-screen .session-protection{padding-left:12px;border-left:1px solid #d8cbae}
+/* Automatic, quieter motion for a system reduced-motion preference: one slow ring,
+   no counter-rotation, travelling progress or pulsing dots; never a start/stop button. */
+@media(prefers-reduced-motion:reduce){
+ body.premium-r75 .session-screen svg.session-ring{animation:emavanta-session-rotate 6s linear infinite;will-change:auto}
+ body.premium-r75 .session-screen .session-ring-alt{animation:none;will-change:auto}
+ body.premium-r75 .session-screen .session-progress i,body.premium-r75 .session-screen .session-working i{animation:none;will-change:auto}
+ body.premium-r75 .mkt .r74-header .nav-disclosure-caret,body.premium-r75 .mkt .r74-header .nav-sheet-groups summary>.nav-sheet-caret,body.premium-r75 .shell .nav-caret{transition:none}
+}
+@media(forced-colors:active){
+ :root,body.premium-r75,body.premium-r75 *{scrollbar-color:auto}
+ body.premium-r75 .session-screen .session-protection{border-color:CanvasText}
+}
