@@ -1,14 +1,15 @@
 import Link from 'next/link';
-const cols = [
-  ['Product',[['/features/campaigns','Human-paced sending'],['/features/outreach','Personalized outreach'],['/features/verification','Email verification'],['/features/templates','Templates'],['/features/automation','Automation'],['/features/analytics','Analytics'],['/features/deliverability','Deliverability'],['/pricing','Pricing']]],
-  ['Company',[['/blog','Journal'],['/guides','Email guides'],['/about','About us'],['/status','System status'],['/changelog','Changelog'],['/contact','Contact'],['/signup','Get started']]],
-  ['Legal',[['/legal/privacy','Privacy'],['/legal/terms','Terms'],['/legal/cookies','Cookies']]]
+const groups=[
+ ['The platform',[['/features/campaigns','Human-paced campaigns'],['/features/outreach','Personalized outreach'],['/features/verification','Email verification'],['/features/templates','Email design studio'],['/features/automation','Thoughtful automation'],['/features/analytics','Campaign insights'],['/features/deliverability','Sending & deliverability']]],
+ ['Make it yours',[['/features/agency','For agencies'],['/pricing','Plans & pricing'],['/signup','Create your workspace'],['/signin','Sign in'],['/contact','Talk to our team']]],
+ ['The reading room',[['/blog','The Emavanta journal'],['/guides','All email guides'],['/guides/smtp-email-campaigns','Sending through your mailbox'],['/guides/email-verification-vs-bounce-tracking','Verification vs. bounce tracking'],['/guides/email-campaign-metrics','Understanding your metrics']]],
+ ['Behind the brand',[['/about','About Emavanta'],['/changelog','What’s new'],['/status','System status'],['/contact','Get in touch']]]
 ];
-export default function MarketingFooter(){
-  return <footer className="footer"><div className="container"><div className="footer-grid">
-    <div><div className="logo"><img className="logo-wordmark" src="/brand/r76/emavanta-lockup-dark.svg" alt="Emavanta" /></div>
-      <p className="muted" style={{maxWidth:310,lineHeight:1.7,marginTop:14}}>Human-paced campaigns for thoughtful senders. Your accounts, your message, your rhythm—with the tools to prepare and review each send.</p>
-      <Link className="r75-footer-contact" href="/contact">Let’s start a conversation ↗</Link></div>
-    {cols.map(([title,links])=><div key={title}><h4>{title}</h4>{links.map(([h,l])=><Link key={h} href={h}>{l}</Link>)}</div>)}
-  </div><p className="muted" style={{marginTop:32,fontSize:12}}>© {new Date().getFullYear()} Emavanta · Not an email provider. The customer is the sender and is responsible for their messages.</p></div></footer>;
-}
+export default function MarketingFooter(){return <footer className="r80-footer" aria-label="Emavanta site footer"><div className="r80-footer-inner">
+ <div className="r80-footer-invitation"><div><span className="r80-footer-kicker"><i aria-hidden="true"/> A MORE CONSIDERED WAY TO SEND</span><h2>Make room for<br/>your next <em>conversation.</em></h2><p>Bring your own mailbox. Set your rhythm. Give every campaign the attention it deserves.</p></div><div className="r80-footer-invite-actions"><Link href="/signup" className="r80-footer-primary">Find your sending rhythm <span aria-hidden="true">↗</span></Link><Link href="/pricing" className="r80-footer-secondary">Explore the plans <span aria-hidden="true">→</span></Link><small>Your provider. Your audience. Your pace.</small></div></div>
+ <div className="r80-footer-navigation"><div className="r80-footer-note"><Link href="/" aria-label="Emavanta home"><img src="/brand/r76/emavanta-lockup-dark.svg" alt="Emavanta" width="210" height="43" loading="lazy"/></Link><p>For people who believe<br/>a message deserves<br/><em>more than a rush.</em></p><Link href="/about" className="r80-footer-story">The thinking behind Emavanta <span aria-hidden="true">↗</span></Link><span className="r80-footer-edition">THE ART OF THOUGHTFUL SENDING</span></div><nav className="r80-footer-link-grid" aria-label="Explore Emavanta">{groups.map(([title,links],i)=><div key={title}><h3><span aria-hidden="true">0{i+1}</span>{title}</h3><ul>{links.map(([href,label])=><li key={href}><Link href={href}>{label}</Link></li>)}</ul></div>)}</nav></div>
+ <div className="r80-footer-principles"><p><span aria-hidden="true">01 —</span> Built around your mailbox</p><p><span aria-hidden="true">02 —</span> A rhythm you control</p><p><span aria-hidden="true">03 —</span> Context before conclusions</p></div>
+ <div className="r80-footer-bottom"><p>© {new Date().getFullYear()} Emavanta. All rights reserved.</p><nav aria-label="Legal information"><Link href="/legal/privacy">Privacy</Link><Link href="/legal/terms">Terms</Link><Link href="/legal/cookies">Cookies</Link></nav><a href="#site-content" className="r80-footer-top">Back to top <span aria-hidden="true">↑</span></a></div>
+ <p className="r80-footer-disclaimer">Emavanta is not an email provider. You remain the sender and are responsible for consent, your messages and your provider’s requirements. Provider acceptance and estimated delivery do not guarantee inbox placement.</p>
+ <div className="r80-footer-signature" aria-hidden="true"><img src="/brand/r76/emavanta-lockup-dark.svg" alt="" width="2528" height="513" loading="lazy"/><div><span>THOUGHTFULLY PACED.</span><span>PERSONALLY SENT.</span></div></div>
+ </div></footer>;}

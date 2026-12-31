@@ -19,7 +19,7 @@ const STATUS_META = {
   INVALID:    { label: 'Invalid',      color: '#d64550' },
   CATCH_ALL:  { label: 'Catch-all',    color: '#f2a93b' },
   RISKY:      { label: 'Risky',        color: '#d97706' },
-  PENDING:    { label: 'Checking',     color: '#4c3fd0' },
+  PENDING:    { label: 'Pending',     color: '#4c3fd0' },
   UNKNOWN:    { label: 'Unknown',      color: '#94a3b8' },
   ERROR:      { label: 'Error',        color: '#b45309' },
   UNVERIFIED: { label: 'Not checked',  color: '#cbd5e1' }
@@ -176,7 +176,7 @@ export default function VerificationCenter() {
           <i style={{ width: `${pctChecked}%` }}/>
         </div>
         <div className="muted" style={{ fontSize:11.5, marginTop:6 }}>
-          {pctChecked}% checked{counts.PENDING ? <> · <b style={{ color:'#4c3fd0' }}>{counts.PENDING} checking right now</b></> : ''}
+          {pctChecked}% checked{counts.PENDING ? <> · <b style={{ color:'#4c3fd0' }}>{counts.PENDING} queued or awaiting capacity</b></> : ''}
         </div>
       </div>
 

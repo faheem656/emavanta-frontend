@@ -1,4 +1,5 @@
 'use client';
+import {CopyRecipientsSummary} from '../../../../components/CopyRecipientsEditor';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -146,7 +147,7 @@ export default function CampaignDetail(){
   });
   return ()=>controller.stop();
  },[id,loaded]);
- const launch = async () => { if (!id) { toast('Campaign not found — reload the page','warn'); return; } try { const r = await post(`/campaigns/${encodeURIComponent(id)}/launch`,{confirm:true}); writeCompletedAt.current=Date.now(); toast(r.message || `${r.queued||0} recipients queued`); load(); }
+ const launch = async () => { if (!id) { toast('Campaign not found — reload the page','warn'); return; } try {const preview=await post(`/campaigns/${encodeURIComponent(id)}/copy-preview`,{});if(preview.settings?.enabled&&!window.confirm('CC/BCC is enabled. Fixed CC: '+(preview.settings.cc.join(', ')||'None')+'; BCC: '+(preview.settings.bcc.join(', ')||'None')+(preview.settings.useContact?'; plus contact-specific copies.':'')+' Copies receive the same personalized content and unsubscribe link. Open/click tracking is disabled for copied messages and every recipient uses mailbox allowance. Continue?'))return; const r = await post(`/campaigns/${encodeURIComponent(id)}/launch`,{confirm:true,confirmCopies:true}); writeCompletedAt.current=Date.now(); toast(r.message || `${r.queued||0} recipients queued`); load(); }
   catch(e){ notify(toast, e); } };
  const cancelSchedule = async () => { try { const r = await del(`/campaigns/${encodeURIComponent(id)}/schedule`); writeCompletedAt.current=Date.now(); toast(r.message || 'Schedule cancelled'); load(); }
   catch(e){ notify(toast, e); } };
@@ -260,7 +261,8 @@ export default function CampaignDetail(){
    <div className="funnel-bar"><i style={{width:`${prog.intake.total ? Math.min(100, Math.round(((prog.intake.done||0)/prog.intake.total)*100)) : 0}%`}}/></div>
   </div>}
 
-  {!!data.reviewNeeded?.length && <div className="notice warn" role="alert"><b>Delivery needs review</b><p>Some sends have an uncertain outcome. Check the sending provider and mailbox history before trying again; an email may already have been accepted. Showing up to 50 recipients.</p><ul>{data.reviewNeeded.map(r=><li key={r.id}>{r.email} · {r.status==='sending'?'send interrupted':'outcome unknown'}</li>)}</ul><button className="btn secondary sm" onClick={load}>Refresh status</button></div>}
+  {c.copyRecipients?.enabled&&<section className="card" style={{padding:20,marginBottom:18}}><h3>CC / BCC settings</h3><CopyRecipientsSummary value={c.copyRecipients}/><p className="muted">Open/click tracking is disabled only on messages with resolved copies. Every recipient counts toward mailbox allowance. Plan and campaign counters count primary messages.</p></section>}
+  {!!data.reviewNeeded?.length && <div className="notice warn" role="alert"><b>Delivery needs review</b><p>Some sends have an uncertain outcome. Check the sending provider and mailbox history before trying again; an email may already have been accepted. Showing up to 50 recipients.</p><ul>{data.reviewNeeded.map(r=><li key={r.id}>{r.email} · {r.reason==='some_copy_recipients_rejected'?'primary email accepted; some copy recipients rejected':r.reason==='copy_recipients_need_review'?'copy recipients need review; no send attempted':r.reason==='copy_only_accepted'?'only copies accepted; check the provider before resending':r.status==='sending'?'send interrupted':'outcome unknown'}</li>)}</ul><button className="btn secondary sm" onClick={load}>Refresh status</button></div>}
 
   <div className="detail-funnel card luxe-card">
    <div className="mini-row"><h2 style={{margin:0}}>Delivery funnel</h2><span className="badge ok">{campaignStatusLabel(c.status)}</span></div>

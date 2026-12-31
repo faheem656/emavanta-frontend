@@ -37,7 +37,7 @@ export default function SessionGate({ children, mode }) {
     // Retain an already-verified workspace during a connectivity failure.
     // Protected APIs independently enforce revocation and permissions.
     if(background){setState('ready');return;}
-    const transient=['INVALID_AUTH_RESPONSE','EMPTY_RESPONSE','DATABASE_UNAVAILABLE','API_OFFLINE'].includes(e.code)||[502,503,504].includes(e.status);
+    const transient=['INVALID_AUTH_RESPONSE','EMPTY_RESPONSE','DATABASE_UNAVAILABLE','API_OFFLINE','PAYLOAD_RESPONSE_INVALID','PAYLOAD_KEY_ROTATED','PAYLOAD_UNAVAILABLE'].includes(e.code)||e.retryable===true||[502,503,504].includes(e.status);
     if(transient&&transientRetries.current<2){transientRetries.current++;retryTimer.current=setTimeout(()=>{if(current===epoch.current)void check();},transientRetries.current*1000);return;}
     setOfflineReason(e.code==='HTTPS_REQUIRED'?e.message:e.code==='DATABASE_UNAVAILABLE'?'The workspace service is temporarily unavailable. Please try again shortly.':'We could not reach the workspace service. Check your connection and try again.');setState('offline');
    }

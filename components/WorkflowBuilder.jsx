@@ -1,4 +1,6 @@
 'use client';
+import CopyRecipientsEditor,{CopyRecipientsSummary} from './CopyRecipientsEditor';
+import {normalizeCopySettings} from '../lib/recipient-copies.mjs';
 import {automationStatusLabel} from '../lib/sending-status.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -41,7 +43,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
   const [lists, setLists] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [enrollments, setEnrollments] = useState([]);
-  const [meta, setMeta] = useState({ name:'', description:'', trigger:'manual', listId:'', triggerTag:'', formId:'', accountId:'', audienceFilter:'all', status:'draft' });
+  const [meta, setMeta] = useState({ copyRecipients:{enabled:false,useContact:false,cc:[],bcc:[]},name:'', description:'', trigger:'manual', listId:'', triggerTag:'', formId:'', accountId:'', audienceFilter:'all', status:'draft' });
   const [forms, setForms] = useState([]);
   const [newTpl, setNewTpl] = useState(null); // the step whose template is being created
   const [selected, setSelected] = useState(0);
@@ -65,7 +67,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
     if (isNew) return;
     get(`/sequences/${id}`).then(s => {
       if (!s || Array.isArray(s) || !s._id) return;
-      setMeta({ name:s.name || '', description:s.description || '', trigger:s.trigger || 'manual',
+      setMeta({ copyRecipients:s.copyRecipients||{enabled:false,useContact:false,cc:[],bcc:[]},name:s.name || '', description:s.description || '', trigger:s.trigger || 'manual',
         listId:s.listId || '', triggerTag:s.triggerTag || '', formId:s.formId || '', accountId:s.accountId || '',
         audienceFilter:s.audienceFilter==='valid_only'?'valid_only':'all', status:s.status || 'draft' });
       setSteps((s.steps || [{ type:'email' }]).map(st => ({ key:uid(), type:st.type, templateId:st.templateId || '',
@@ -103,6 +105,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
   };
 
   const payload = () => ({
+    copyRecipients:normalizeCopySettings(meta.copyRecipients||{}),
     name: meta.name.trim(), description: meta.description, trigger: meta.trigger,
     ...(meta.listId ? {listId:meta.listId} : {}),
     ...(meta.triggerTag.trim() ? {triggerTag:meta.triggerTag.trim()} : {}),
@@ -124,7 +127,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
     try {
       const body = payload();
       const activating=body.status==='active'&&saved?.status!=='active';
-      if(activating&&!window.confirm('This starts real emails for new trigger events. Existing contacts will not be backfilled, and each contact enters only once. Confirm the audience and sender mailboxes first. Continue?'))return null;
+      if(activating&&!window.confirm((body.copyRecipients.enabled?'Visible CC: '+(body.copyRecipients.cc.join(', ')||'None')+'; hidden BCC: '+(body.copyRecipients.bcc.join(', ')||'None')+(body.copyRecipients.useContact?'; plus each contact’s saved copies. ':'. ')+'CC/BCC is enabled on every email step. Review the visible and hidden addresses, shared unsubscribe link, and extra mailbox usage below. Open/click tracking is disabled for copied messages. ':'')+'This starts real emails for new trigger events. Existing contacts will not be backfilled, and each contact enters only once. Confirm the audience and sender mailboxes first. Continue?'))return null;
       const requestBody=activating?{...body,confirmActivation:true}:body;
       let result;
       if (isNew && !saved) {
@@ -268,6 +271,7 @@ export default function WorkflowBuilder({ id = 'new', contained = false }) {
           <button onClick={() => add('tag')}><Icon name="tag" size={15} /> Tag</button>
         </div>
 
+        <CopyRecipientsEditor value={meta.copyRecipients} onChange={copyRecipients=>{setMeta(m=>({...m,copyRecipients}));setDirty(true);}} disabled={meta.status==='active'||!!busy}/>
         <div className="wf-goal">
           <Icon name="check" size={14} /> {meta.status==='active'?'Live trigger · one enrollment per contact':'Ready to activate after review'}
         </div>

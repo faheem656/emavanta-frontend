@@ -1,4 +1,6 @@
 'use client';
+import CopyRecipientsEditor,{CopyRecipientsSummary} from './CopyRecipientsEditor';
+import {normalizeCopySettings} from '../lib/recipient-copies.mjs';
 import {CAMPAIGN_INITIAL as INITIAL,campaignFormFromRecord,campaignPayloadFromForm} from '../lib/campaign-wizard.mjs';
 import PageSkeleton from './PageSkeleton';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -146,6 +148,7 @@ export default function CampaignWizard({campaignId=''}) {
     if (form.name.trim().length < 2) { toast({ title: 'Name your campaign', level: 'warn', message: 'Give it a name so you can find it later.' }); return false; }
     if(!Number.isInteger(Number(form.dailyCap))||Number(form.dailyCap)<1||Number(form.dailyCap)>10000){toast({title:'Check the daily limit',level:'warn',message:'Choose a whole number from 1 to 10,000.'});return false;}
     if(!blast&&(!Number.isInteger(Number(form.gapSeconds))||Number(form.gapSeconds)<5||Number(form.gapSeconds)>3600)){toast({title:'Check your sending interval',level:'warn',message:'Choose a whole number from 5 to 3,600 seconds.'});return false;}
+    try{normalizeCopySettings(form.copyRecipients||{});}catch(e){toast(e.message,'warn');return false;}
     if(form.listIds.some(id=>!lists.some(l=>l._id===id))){toast({title:'Review your audience',level:'warn',message:'Remove unavailable lists and choose your audience again.'});return false;}
     if (!payload().listIds.length) { toast({ title: 'Pick at least one list', level: 'warn', message: 'The Audience step needs at least one list.' }); return false; }
     if (!payload().accountPool.length || payload().accountPool.some(id => !availableAccountIds.has(id))) {
@@ -189,7 +192,7 @@ export default function CampaignWizard({campaignId=''}) {
   const askLaunch = async () => {
     const signature=JSON.stringify(form);
     const c = await saveDraft(); if (!c?._id) return;
-    try { const info = await post(`/campaigns/${encodeURIComponent(c._id)}/launch`, { confirm: false });if(JSON.stringify(latestForm.current)!==signature){toast('Your settings changed. Review and save them before launching.');return;}setLaunchInfo({...info,wizardSignature:signature});setConfirmOpen(true); }
+    try { const [info,copyPreview]=await Promise.all([post(`/campaigns/${encodeURIComponent(c._id)}/launch`, { confirm: false }),post(`/campaigns/${encodeURIComponent(c._id)}/copy-preview`,{})]);if(JSON.stringify(latestForm.current)!==signature){toast('Your settings changed. Review and save them before launching.');return;}setLaunchInfo({...info,copyPreview,wizardSignature:signature});setConfirmOpen(true); }
     catch (e) { notify(toast, e); }
   };
   const confirmLaunch = async () => {
@@ -199,7 +202,7 @@ export default function CampaignWizard({campaignId=''}) {
     try {
       if (!created?._id) { toast({ title: 'Campaign not saved yet', level: 'warn', message: 'Save the draft first, then launch.' }); return; }
       const scheduleFor = blast && form.schedule === 'later' ? new Date(form.startAt).toISOString() : null;
-      const r = await post(`/campaigns/${encodeURIComponent(created._id)}/launch`, { confirm: true, ...(scheduleFor ? { startAt: scheduleFor } : {}) });
+      const r = await post(`/campaigns/${encodeURIComponent(created._id)}/launch`, { confirm: true, confirmCopies:true, ...(scheduleFor ? { startAt: scheduleFor } : {}) });
       toast(r.message || `${r.queued || 0} recipients queued — ${blast ? 'blast' : 'human-paced'} sending`);
       setConfirmOpen(false);
       if(!isEditing)clearDraft();
@@ -456,6 +459,7 @@ export default function CampaignWizard({campaignId=''}) {
       </aside>
     </div>}
 
+    {step===2&&<CopyRecipientsEditor value={form.copyRecipients} onChange={copyRecipients=>setForm(f=>({...f,copyRecipients}))} disabled={saving||launchBusy}/>}
     {step === 3 && <div className="wizard-shell">
       <div className="wizard-canvas">
         <div className="canvas-label">Email content</div>
@@ -524,6 +528,7 @@ export default function CampaignWizard({campaignId=''}) {
               : <>One email every <b>{gap}s</b> is about <b>{perHour} emails per hour</b>, up to <b>{perDay} per selected sending day</b> before provider and processing delays. Sending is limited to {form.startTime}-{form.endTime} on your selected days ({form.timezone || 'selected timezone'}). Nothing sends until you confirm.</>
             : <>Pick at least one list on the Audience step and the finish time appears here.</>}
         </div>
+        <CopyRecipientsSummary value={form.copyRecipients}/>
         <div className="review-grid">
           {[['Audience', `${form.listIds.length} lists`, form.audienceFilter === 'valid_only'
               ? `verified-valid only · ~${recipients} memberships` : `~${recipients} list memberships`],
@@ -548,7 +553,10 @@ export default function CampaignWizard({campaignId=''}) {
     {confirmOpen && <Modal title={blast && form.schedule === 'later' ? 'Confirm schedule' : 'Confirm launch'} onClose={() => {if(!launchBusy)setConfirmOpen(false);}}
       footer={<><button className="btn secondary" disabled={launchBusy} onClick={() => setConfirmOpen(false)}>Cancel</button>
         <button className="btn" disabled={launchBusy} onClick={confirmLaunch}>{blast && form.schedule === 'later' ? 'Schedule campaign' : 'Confirm &amp; queue'}</button></>}>
-      <div className="confirm-grid">
+      <div className="copy-final-review"><h3>Who gets a copy?</h3><CopyRecipientsSummary value={form.copyRecipients}/>
+      {form.copyRecipients?.enabled&&<><p className="notice warn">This is a live-send setting, not just a preview. Copies receive the same personalized content and share its unsubscribe link. Mailbox allowance counts every recipient; plan/campaign counters count primary messages.</p>
+      <div className="copy-preview-list" aria-label="Sample resolved recipients"><b>Sample only · first {launchInfo?.copyPreview?.samples?.length||0} selected contacts</b>{(launchInfo?.copyPreview?.samples||[]).map(row=><div key={row.to}><strong>To: {row.to}</strong><span>CC: {row.cc.join(', ')||'None'}</span><span>BCC: {row.bcc.join(', ')||'None'}</span><small>{row.recipientCount} mailbox allowance units</small></div>)}</div><p className="muted">Contact settings are checked again at send time. The sample is not a full-audience validation.</p></>}
+      </div><div className="confirm-grid">
         <div><div className="stat-label">Recipients</div><b>{launchInfo?.recipients ?? recipients}</b></div>
         <div><div className="stat-label">Sending mode</div><b>{launchInfo?.sendMode === 'blast' ? 'Blast' : 'Human-paced'}</b></div>
         <div><div className="stat-label">Accounts</div><b>{launchInfo?.accounts ?? form.accountPool.length}</b></div>

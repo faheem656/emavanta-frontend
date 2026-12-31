@@ -5,6 +5,8 @@ import { get, getStrict, post, patch, del } from '../../../lib/api';
 import ContactListRail from '../../../components/ContactListRail';
 import PageHead from '../../../components/PageHead';
 import Modal from '../../../components/Modal';
+import CopyRecipientsEditor,{CopyRecipientsSummary} from '../../../components/CopyRecipientsEditor';
+import {normalizeCopySettings} from '../../../lib/recipient-copies.mjs';
 import FullPageDialog from '../../../components/FullPageDialog';
 import SlideOver from '../../../components/SlideOver';
 import Icon from '../../../components/Icon';
@@ -43,7 +45,7 @@ export default function Contacts(){
  const [tokenBusy,setTokenBusy] = useState(false);
  const [step,setStep] = useState('upload');
  const [importing,setImporting] = useState(false);
- const fileRef = useRef(null), loadEpoch=useRef(0);
+ const fileRef = useRef(null), loadEpoch=useRef(0), lastSearch=useRef(search);
  const [editContact,setEditContact] = useState(null);
  const [editLists,setEditLists] = useState([]);
  const [contactsLoading,setContactsLoading] = useState(true);
@@ -52,6 +54,7 @@ export default function Contacts(){
  const [statsError,setStatsError]=useState('');
  const [vStats,setVStats]=useState(null);          // GET /contacts/verification-stats
  const [verifyBusy,setVerifyBusy]=useState(false);
+ const [newCopies,setNewCopies]=useState({enabled:true,cc:[],bcc:[]}),[copyEdit,setCopyEdit]=useState(null),[copyBusy,setCopyBusy]=useState(false);
  const [detail,setDetail]=useState(null);          // contact-detail slide-over
  const [detailData,setDetailData]=useState(null);
  const [detailBusy,setDetailBusy]=useState(false);
@@ -77,7 +80,7 @@ export default function Contacts(){
    loadStats();
   } catch(e) { if(epoch===loadEpoch.current){setLoadError(e.message||'Could not load contacts.');notify(toast, e);} } finally { if(epoch===loadEpoch.current)setContactsLoading(false); }
  };
- useEffect(() => { ++loadEpoch.current; setContactsLoading(true); setVStats(null); setItems([]); setSelected([]); const timer=setTimeout(load,250); return ()=>clearTimeout(timer); }, [search,listFilter,verifFilter,page]);
+ useEffect(() => { ++loadEpoch.current; setContactsLoading(true); setVStats(null); setItems([]); setSelected([]); const debounce=lastSearch.current!==search?250:0;lastSearch.current=search;const timer=setTimeout(load,debounce); return ()=>clearTimeout(timer); }, [search,listFilter,verifFilter,page]);
  useEffect(() => { setSelected([]); }, [search,listFilter,verifFilter,page]);
 
  const loadTokens = () => get('/personalization/tokens').then(r => setCustomTokens(arr(r.custom || []))).catch(()=>{});
@@ -91,7 +94,7 @@ export default function Contacts(){
   try {
    const r = await post('/contacts/verify', { contactIds: ids });
    toast({ title:`${r.queued} address(es) queued for verification`,
-     message:`Every checked address uses 1 credit. ${r.note||'Results appear within seconds — refresh shortly.'}` });
+     message:`Every checked address uses 1 credit. ${r.note||'Queued checks run as verification capacity becomes available. Inconclusive checks are refunded.'}` });
    setSelected([]); await load(); loadStats();
   } catch(e){ notify(toast,e); } finally { setVerifyBusy(false); }
  };
@@ -108,8 +111,9 @@ export default function Contacts(){
  };
  const addContact = async () => {
   if (!/^\S+@\S+\.\S+$/.test(email)) { toast('Enter a valid email','warn'); return; }
-  try { const r=await post('/contacts',{email:email.toLowerCase().trim(),firstName:name||email.split('@')[0],company,
-    listIds:listFilter?[listFilter]:[]}); setEmail('');setName('');setCompany('');toast(r.existing ? 'Existing contact kept; selected list added if needed' : 'Contact added');load(); }
+  let copyRecipients;try{copyRecipients=normalizeCopySettings(newCopies);}catch(e){toast(e.message,'warn');return;}
+  try { const r=await post('/contacts',{copyRecipients,email:email.toLowerCase().trim(),firstName:name||email.split('@')[0],company,
+    listIds:listFilter?[listFilter]:[]}); setEmail('');setName('');setCompany('');setNewCopies({enabled:true,cc:[],bcc:[]});toast(r.existing ? 'Existing contact kept; selected list added if needed' : 'Contact added');load(); }
   catch(e){ notify(toast, e); }
  };
  const readCsv = file => {
@@ -215,7 +219,7 @@ export default function Contacts(){
    <div className="mini-row"><div><h2 style={{margin:0}}>Import contacts from a file</h2>
     <p className="muted">{step==='map'?'Step 2 · confirm column mapping and personalization':'Step 1 · upload a CSV or Excel export (UTF-8, max 5 MB)'}
      {listFilter?` · saved to ${listName(listFilter)}`:' · saved uncategorised'}</p></div>
-    <button className="btn ghost sm" onClick={()=>{setCsvOpen(false);setCsvRows([]);setCsvName('');setStep('upload');}}><Icon name="close" size={14}/></button></div>
+    <button className="btn ghost sm" aria-label="Close CSV import" onClick={()=>{setCsvOpen(false);setCsvRows([]);setCsvName('');setStep('upload');}}><Icon name="close" size={14}/></button></div>
    <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" style={{display:'none'}}
     onChange={e=>{const f=e.target.files?.[0];if(f)readCsv(f);e.target.value='';}}/>
 
@@ -248,6 +252,7 @@ export default function Contacts(){
         <option value="city">City</option>
         <option value="country">Country</option>
         <option value="title">Job title</option>
+        <option value="cc">CC recipients (visible)</option><option value="bcc">BCC recipients (hidden)</option>
         <option value="custom">Personalization token</option>
         <option value="ignore">Don’t import</option>
        </select>
@@ -259,9 +264,9 @@ export default function Contacts(){
      <b>Personalization is set up automatically.</b> Extra columns become tokens you can drop into any email —
      {' '}<code>{'{{city}}'}</code>, <code>{'{{phone}}'}</code> — each with a safe fallback. Change any mapping above before saving.
     </div>
-    <div className="table-card" style={{marginTop:12}}><table><thead><tr><th>Email</th><th>Name</th><th>Company</th><th>Personalization</th></tr></thead><tbody>
+    <div className="table-card" style={{marginTop:12}}><table><thead><tr><th>Email</th><th>Name</th><th>Company</th><th>CC · visible</th><th>BCC · hidden</th><th>Personalization</th></tr></thead><tbody>
      {buildContacts(csvRows, mapping).slice(0,4).map((r,i)=><tr key={i}><td>{r.email}</td><td>{r.firstName||'—'}</td><td>{r.company||'—'}</td>
-      <td className="muted" style={{fontSize:11}}>{Object.entries(r.customFields||{}).map(([k,v])=>`${k}: ${v}`).join(' · ')||'—'}</td></tr>)}
+      <td>{r.copyRecipients?.cc||'—'}</td><td>{r.copyRecipients?.bcc||'—'}</td><td className="muted" style={{fontSize:11}}>{Object.entries(r.customFields||{}).map(([k,v])=>`${k}: ${v}`).join(' · ')||'—'}</td></tr>)}
     </tbody></table></div>
     <div className="row" style={{justifyContent:'space-between',marginTop:12}}>
      <span className="muted">Preview shows the first 4 of {buildContacts(csvRows, mapping).length} valid contacts</span>
@@ -300,6 +305,7 @@ No duplicates.</h3><p>Already in your workspace? We’ll reuse the contact and a
       <input aria-label="New contact company" placeholder="Company" value={company} onChange={e=>setCompany(e.target.value)}/>
       <button className="btn sm" onClick={addContact}><Icon name="plus" size={14}/> Save contact</button>
      </div>
+     <details className="contact-copy-details"><summary>Optional CC / BCC for this contact</summary><CopyRecipientsEditor contactMode value={newCopies} onChange={setNewCopies}/></details>
     </div>
     <div className="card table-card luxe-card" style={{marginTop:14}}>
      <div className="contacts-bulk-bar">
@@ -388,6 +394,7 @@ at every scale.</h3><p>Tokens bring contact details into your templates. CSV imp
    </div>
   </Modal>}
 
+  {copyEdit&&<Modal title="Contact CC / BCC" onClose={()=>{if(!copyBusy)setCopyEdit(null);}} footer={<><button className="btn secondary" disabled={copyBusy} onClick={()=>setCopyEdit(null)}>Cancel</button><button className="btn" disabled={copyBusy} onClick={async()=>{let value;try{value=normalizeCopySettings(copyEdit.value);}catch(e){toast(e.message,'warn');return;}setCopyBusy(true);try{await patch('/contacts/'+copyEdit.id,{copyRecipients:{...value,enabled:true}});setCopyEdit(null);toast('Copy recipients saved');setDetailData(d=>d?{...d,contact:{...d.contact,copyRecipients:value}}:d);await load();}catch(e){notify(toast,e);}finally{setCopyBusy(false);}}}>{copyBusy?'Saving…':'Save copy recipients'}</button></>}><CopyRecipientsEditor contactMode value={copyEdit.value} onChange={value=>setCopyEdit(e=>({...e,value}))} disabled={copyBusy}/></Modal>}
   {/* ── Contact detail: profile · verification + TRAP RISK · suppression · activity ── */}
   {detail && <SlideOver title={detail.firstName || detail.email.split('@')[0]}
    subtitle={detail.email} width={560} onClose={()=>{setDetail(null);setDetailData(null);}}
@@ -410,6 +417,7 @@ at every scale.</h3><p>Tokens bring contact details into your templates. CSV imp
     const sup = detailData.suppression;
     const Row = ({k, children}) => <div className="detail-row"><span>{k}</span><div>{children}</div></div>;
     return <div className="contact-detail">
+     <section className="contact-copy-overview"><h3>Copy recipients</h3><CopyRecipientsSummary contactMode value={c.copyRecipients}/><button className="btn secondary sm" onClick={()=>{setCopyEdit({id:c._id,value:c.copyRecipients||{enabled:true,cc:[],bcc:[]}});setDetail(null);setDetailData(null);}}>Edit CC / BCC</button><p className="muted">Only used by campaigns and automations that enable contact-specific copies.</p></section>
      {/* Profile */}
      <div className="detail-hero">
       <span className="avatar" style={{width:46,height:46,fontSize:19}}>{(c.email||'?')[0].toUpperCase()}</span>

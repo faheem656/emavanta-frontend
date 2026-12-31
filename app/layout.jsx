@@ -14,6 +14,8 @@ import '../styles/r75-luxury.css';
 import '../styles/r76-brand.css';
 import '../styles/r77-navigation.css';
 import '../styles/r78-editorial.css';
+import '../styles/r79-responsive.css';
+import '../styles/r80-copies-footer.css';
 export const metadata = {
   ...pageMetadata({title:'Human-Paced Email Campaigns, on Your Terms — Emavanta'}),
   metadataBase:new URL(resolveSiteOrigin()),applicationName:'Emavanta',

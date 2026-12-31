@@ -124,7 +124,7 @@ export default function Overview(){
     { key:'CATCH_ALL', label:'Catch-all', color:'#f2a93b', n:c.CATCH_ALL||0 },
     { key:'RISKY', label:'Risky', color:'#d97706', n:c.RISKY||0 },
     { key:'INVALID', label:'Invalid', color:'#d64550', n:c.INVALID||0 },
-    { key:'PENDING', label:'Checking', color:'#4c3fd0', n:c.PENDING||0 },
+    { key:'PENDING', label:'Pending', color:'#4c3fd0', n:c.PENDING||0 },
     { key:'UNKNOWN', label:'Unknown', color:'#94a3b8', n:(c.UNKNOWN||0)+(c.ERROR||0) }
    ];
    return <div className="card luxe-card" style={{padding:20,marginBottom:14}}>

@@ -5,6 +5,7 @@ import { getStrict, post, del } from '../../../lib/api';
 import PageHead from '../../../components/PageHead';
 import Modal from '../../../components/Modal';
 import PageSkeleton from '../../../components/PageSkeleton';
+import VerificationCapacityPanel from '../../../components/VerificationCapacityPanel';
 
 const localNow = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
 const termEnd = (raw, interval) => { const d=new Date(raw); if (!Number.isFinite(d.getTime())) return null; const day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+(interval==='year'?12:1)); const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(); d.setUTCDate(Math.min(day,last)); return d; };
@@ -166,8 +167,9 @@ export default function Admin() {
    {cryptoLocks.some(l=>l.cancelRequestedAt)&&<div className="notice warn" role="status"><b>Cancellation requests:</b> Customers asked to cancel open USDT orders. Investigate wallet history and any transfers before closing them.</div>}
    {pendingCount>0&&<div className="notice warn" role="status"><b>Payment alert:</b> {pendingCount} USDT payment(s) awaiting your review.</div>}
    <nav className="admin-workspace-tabs" role="tablist" aria-label="Administration work areas">
-    {[['overview','Overview',''],['payments','Payments',pendingCount||''],['workspaces','Workspaces',spaces.length||''],['users','Users',users.length||''],['support','Support',contactMessages.length||'']].map(([key,label,count])=><button key={key} type="button" role="tab" aria-selected={activeTab===key} className={activeTab===key?'active':''} onClick={()=>setActiveTab(key)}>{label}{count!==''&&<span className="badge">{count}</span>}</button>)}
+    {[['overview','Overview',''],['verification','Verification',''],['payments','Payments',pendingCount||''],['workspaces','Workspaces',spaces.length||''],['users','Users',users.length||''],['support','Support',contactMessages.length||'']].map(([key,label,count])=><button key={key} type="button" role="tab" aria-selected={activeTab===key} className={activeTab===key?'active':''} onClick={()=>setActiveTab(key)}>{label}{count!==''&&<span className="badge">{count}</span>}</button>)}
    </nav>
+   {activeTab==='verification'&&<VerificationCapacityPanel/>}
    {activeTab==='overview'&&<div className="admin-tab-content">
    <div className="notice warn">Crypto review requires a verified on-chain transfer and owner approval. Email delivery may fail; check the dashboard. Manual plan overrides do not record payments. Independently test and review the integration before accepting funds.</div>
    {setup && <div className="card luxe-card" style={{marginTop:16}}><h2>Connection status</h2>
@@ -185,7 +187,7 @@ export default function Admin() {
     {!cardPayments.length?<p>No card orders recorded.</p>:<table><thead><tr><th>Workspace / plan</th><th>Amount</th><th>Provider reference</th><th>Status</th><th>Action</th></tr></thead><tbody>{cardPayments.map(p=><tr key={p._id}><td>{p.organizationId}<br/>{p.plan}</td><td>${p.amount}</td><td>{p.stripeIntentId||'Not yet created'}</td><td>{p.status}{p.stripeReviewReason?` · ${p.stripeReviewReason}`:''}</td><td><button className="btn secondary sm" disabled={!!busy} onClick={()=>checkCard(p)}>Check status</button></td></tr>)}</tbody></table>}
    </div>
    <div className="card luxe-card" style={{marginTop:16,overflowX:'auto'}}><h2>Crypto payment review</h2>
-    <p className="muted">Shows up to 100 recent reviews and refreshes every 30 seconds. Verification checks the BNB Chain USDT transaction and requires 64 confirmations. Email alerts are best-effort; failed alerts can be retried.</p>
+    <p className="muted">Shows up to 100 recent reviews and refreshes periodically. Verification checks the BNB Chain USDT transaction and requires 64 confirmations. Email alerts are best-effort; failed alerts can be retried.</p>
     {cryptoLocks.length>0&&<div><h3>Open USDT orders</h3><p className="muted">Verify on-chain and investigate before any manual recovery. Do not ask the client to pay again.</p>{cryptoLocks.map(l=><div key={l.orderId} className="block">Workspace: {l.organizationId} · Order: {l.orderId} · {l.status} · Quote expires: {l.expiresAt||'unknown'} {l.cancelRequestedAt&&<b> · Cancellation requested</b>} {' '}{l.status==='pending'&&<button className="btn ghost sm" disabled={!!busy} onClick={()=>resolveLock(l)}>Investigate &amp; close</button>}{l.status==='crypto_rejected'&&<button className="btn ghost sm" disabled={!!busy} onClick={()=>settleRejected(l)}>Reconcile rejected payment</button>}</div>)}</div>}
     {!payments.length?<p>No payment submissions recorded.</p>:<table><thead><tr><th>Workspace / plan</th><th>Amount</th><th>Transaction</th><th>Status / email</th><th>Action</th></tr></thead><tbody>{payments.map(p=><tr key={p.txHash}>
      <td><b>{p.workspaceName||'Workspace'}</b><br/><span className="muted">ID: {p.organizationId}</span><br/>{p.payer ? <>{p.payer.name||'User'} · {p.payer.email||p.payer.id}<br/><span className="muted">User ID: {p.payer.id}</span></> : <span className="muted">User not recorded for this order</span>}<br/><b>{p.kind==='addon'?`${p.code} × ${p.quantity}`:`${p.plan} · ${p.interval||'term'}`}</b></td><td>{p.amount} USDT</td><td><a href={`https://bscscan.com/tx/${p.txHash}`} target="_blank" rel="noreferrer">{p.txHash.slice(0,12)}…{p.txHash.slice(-6)}</a></td><td>{p.status}{p.cancelRequestedAt&&<><br/><b>Cancellation requested</b></>}<br/>Email: {p.notificationStatus}</td>
